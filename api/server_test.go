@@ -42,7 +42,7 @@ func (w *shiftingWatcher) Snapshot() *local.Snapshot {
 }
 
 func TestAlertSampleTakesOneSnapshotPair(t *testing.T) {
-	first := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
+	first := time.Now().UTC().Truncate(time.Second)
 	later := first.Add(time.Minute)
 
 	// The first pair yields one fact: a checkout of o/r on the branch of an

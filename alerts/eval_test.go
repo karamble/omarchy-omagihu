@@ -353,7 +353,8 @@ func TestParseSpanAndExpiry(t *testing.T) {
 	if _, err := ParseExpiry("", time.Now()); err == nil {
 		t.Error("an empty expiry was accepted: nothing may stay armed for ever")
 	}
-	if _, err := ParseExpiry("2026-10-01", time.Now()); err != nil {
+	now := time.Now()
+	if _, err := ParseExpiry(now.AddDate(0, 0, 7).Format(time.DateOnly), now); err != nil {
 		t.Errorf("a bare date was rejected: %v", err)
 	}
 }

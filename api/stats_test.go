@@ -40,7 +40,7 @@ func statsServer(t *testing.T, store *accounts.Store, remote *poll.Snapshot, fak
 	t.Helper()
 	s := NewServer(store, fixedPoller{remote}, fixedWatcher{&local.Snapshot{}},
 		slog.New(slog.DiscardHandler), "test")
-	now := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
+	now := time.Now().UTC().Truncate(time.Second)
 	s.clock = func() time.Time { return now }
 	s.statsClient = func(a accounts.Account) statsFetcher {
 		fake.byAcct = a.Login

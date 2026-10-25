@@ -129,7 +129,7 @@ func registerAlerts(s *mcp.Server, src Source) {
 		if !ok {
 			return nil, alertsOut{}, errNoAlerts
 		}
-		now := time.Now()
+		now := src.now()
 		list := engine.List()
 		out := make([]alertRow, 0, len(list))
 		for _, t := range list {

@@ -862,7 +862,7 @@ func TestRunSurvivesRecoverableFailures(t *testing.T) {
 
 // TestRetryWait pins how a loop picks its next wait after a failure.
 func TestRetryWait(t *testing.T) {
-	now := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
+	now := time.Now().UTC().Truncate(time.Second)
 	base := time.Minute
 	throttled := func(at time.Time) error {
 		return &forge.APIError{Op: "workload", Status: 403, RetryAt: at, Class: forge.ErrThrottled}

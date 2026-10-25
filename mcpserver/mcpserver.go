@@ -6,6 +6,7 @@ package mcpserver
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -40,6 +41,18 @@ type Source struct {
 	// builds this handler before the engine exists, the same reason Monitoring
 	// and Facts are functions; capturing the value here would pin a nil.
 	Alerts func() Alerts
+	// Clock is the time omagihu_alerts judges each watch's status against, so
+	// whether a watch has expired does not depend on the day a test runs. Nil
+	// means time.Now.
+	Clock func() time.Time
+}
+
+// now is the time omagihu_alerts reads a watch's status at.
+func (s Source) now() time.Time {
+	if s.Clock == nil {
+		return time.Now()
+	}
+	return s.Clock()
 }
 
 // alerts resolves the engine, reporting false when there is not one to write to.

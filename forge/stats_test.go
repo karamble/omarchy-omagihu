@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-const statsBody = `{"data":{"repository":{
+var statsBody = `{"data":{"repository":{
 	"url":"https://github.com/o/r","stargazerCount":42,"forkCount":7,
-	"isArchived":false,"isPrivate":true,"pushedAt":"2026-09-20T10:00:00Z",
+	"isArchived":false,"isPrivate":true,"pushedAt":"` + ago(24*time.Hour) + `",
 	"description":"a thing","watchers":{"totalCount":9},
 	"issues":{"totalCount":3},"pullRequests":{"totalCount":2},
-	"latestRelease":{"tagName":"v0.2.0","publishedAt":"2026-09-01T00:00:00Z"},
+	"latestRelease":{"tagName":"v0.2.0","publishedAt":"` + ago(30*24*time.Hour) + `"},
 	"defaultBranchRef":{"name":"master"},"licenseInfo":{"spdxId":"ISC"},
 	"repositoryTopics":{"nodes":[{"topic":{"name":"omarchy"}},{"topic":{"name":"plugin"}}]}
 },"rateLimit":{"cost":1,"remaining":4990}}}`
@@ -56,7 +56,7 @@ func TestRepoStatsDecodes(t *testing.T) {
 	if !slices.Equal(got.Topics, []string{"omarchy", "plugin"}) {
 		t.Errorf("Topics = %v", got.Topics)
 	}
-	if got.PushedAt != time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC) {
+	if !got.PushedAt.Equal(testNow.Add(-24 * time.Hour)) {
 		t.Errorf("PushedAt = %v", got.PushedAt)
 	}
 	if got.Cost != 1 || got.Remaining != 4990 {

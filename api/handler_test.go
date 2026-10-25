@@ -66,7 +66,7 @@ func wire(t *testing.T) *wired {
 	}
 	store.SetPath(filepath.Join(t.TempDir(), "accounts.json"))
 
-	at := time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
+	at := time.Now().UTC().Truncate(time.Second)
 	remote := &poll.Snapshot{TakenAt: at, Accounts: []poll.AccountView{{
 		AccountID: "a", Login: "you",
 		Notifications: []forge.Notification{{
@@ -480,7 +480,7 @@ func TestAlertRoutesArmEditAndDisarm(t *testing.T) {
 	w := wire(t)
 	armed := w.doc(t, http.MethodPost, "/api/alerts",
 		`{"path":"attention.unread","operator":"crosses","params":{"above":5},`+
-			`"deliverTo":"you","expiresAt":"2030-01-01T00:00:00Z"}`, http.StatusOK)
+			`"deliverTo":"you","expiresAt":"`+time.Now().AddDate(0, 0, 30).UTC().Format(time.RFC3339)+`"}`, http.StatusOK)
 	hasKeys(t, "armed trigger", armed, "id", "rev", "path", "operator", "params", "deliverTo", "armedBy")
 	id, _ := armed["id"].(string)
 	if id == "" || armed["rev"] != float64(1) || armed["armedBy"] != "you" {
@@ -779,7 +779,7 @@ func TestMalformedEditLeavesTheWatchAlone(t *testing.T) {
 	w := wire(t)
 	armed := w.doc(t, http.MethodPost, "/api/alerts",
 		`{"path":"attention.unread","operator":"crosses","params":{"above":5},`+
-			`"deliverTo":"you","expiresAt":"2030-01-01T00:00:00Z"}`, http.StatusOK)
+			`"deliverTo":"you","expiresAt":"`+time.Now().AddDate(0, 0, 30).UTC().Format(time.RFC3339)+`"}`, http.StatusOK)
 	id, _ := armed["id"].(string)
 	if id == "" {
 		t.Fatalf("armed = %v, want an id", armed)

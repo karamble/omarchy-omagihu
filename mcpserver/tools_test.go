@@ -24,7 +24,7 @@ import (
 
 // The fixed values every tool is driven over, so an assertion below names a
 // value that could only have come from here.
-var sampledAt = time.Date(2026, 9, 21, 12, 0, 0, 0, time.UTC)
+var sampledAt = time.Now().UTC().Truncate(time.Second)
 
 // fixedRemote is two accounts that both saw pull request 2 and both list pull
 // request 1, so the merge has something to deduplicate.
@@ -215,6 +215,7 @@ func stub(engine Alerts) Source {
 		Local:      fakeLocal{&local.Snapshot{TakenAt: sampledAt, Repos: []local.Repo{riskyRepo, calmRepo}}},
 		Monitoring: func() bool { return true },
 		Facts:      func() []correlate.Fact { return []correlate.Fact{fixedFact} },
+		Clock:      func() time.Time { return sampledAt },
 	}
 	if engine != nil {
 		src.Alerts = func() Alerts { return engine }

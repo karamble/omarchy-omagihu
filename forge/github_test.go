@@ -109,7 +109,7 @@ func TestInboxConditionalRequest(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`[{
 			"id":"1","reason":"author","unread":true,
-			"updated_at":"2026-09-08T15:43:11Z",
+			"updated_at":"` + ago(time.Hour) + `",
 			"repository":{"full_name":"o/r"},
 			"subject":{"title":"a thing","type":"Issue","url":"https://api.github.com/repos/o/r/issues/1"}
 		}]`))
@@ -188,7 +188,7 @@ func TestWorkDecodesChecksAndReviewDecision(t *testing.T) {
 			"viewer":{"login":"tester"},
 			"authored":{"nodes":[{
 				"number":767,"title":"a pr","url":"https://github.com/o/r/pull/767",
-				"updatedAt":"2026-09-06T22:53:03Z","isDraft":false,
+				"updatedAt":"` + ago(50*time.Hour) + `","isDraft":false,
 				"headRefName":"topic","reviewDecision":"APPROVED",
 				"author":{"login":"tester"},
 				"repository":{"nameWithOwner":"o/r"},
@@ -197,7 +197,7 @@ func TestWorkDecodesChecksAndReviewDecision(t *testing.T) {
 			"reviewing":{"nodes":[]},
 			"assigned":{"nodes":[{
 				"number":12,"title":"an issue","url":"https://github.com/o/r/issues/12",
-				"updatedAt":"2026-09-01T00:00:00Z","repository":{"nameWithOwner":"o/r"}
+				"updatedAt":"` + ago(7*24*time.Hour) + `","repository":{"nameWithOwner":"o/r"}
 			}]}
 		}}`))
 	}))
@@ -263,24 +263,24 @@ func TestWorkSurfacesIncomingPullRequests(t *testing.T) {
 			"authored":{"nodes":[]},
 			"reviewing":{"nodes":[{
 				"number":1,"title":"asked for","url":"https://github.com/o/r/pull/1",
-				"updatedAt":"2026-09-06T00:00:00Z","author":{"login":"colleague"},
+				"updatedAt":"` + ago(72*time.Hour) + `","author":{"login":"colleague"},
 				"repository":{"nameWithOwner":"o/r"}
 			}]},
 			"incoming":{"nodes":[
 			  {"number":1,"title":"asked for","url":"https://github.com/o/r/pull/1",
-			   "updatedAt":"2026-09-06T00:00:00Z","author":{"login":"colleague"},
+			   "updatedAt":"` + ago(72*time.Hour) + `","author":{"login":"colleague"},
 			   "repository":{"nameWithOwner":"o/r"}},
 			  {"number":2,"title":"unreviewed","url":"https://github.com/o/r/pull/2",
-			   "updatedAt":"2026-09-07T00:00:00Z","author":{"login":"stranger"},
+			   "updatedAt":"` + ago(48*time.Hour) + `","author":{"login":"stranger"},
 			   "repository":{"nameWithOwner":"o/r"}},
 			  {"number":3,"title":"still a draft","url":"https://github.com/o/r/pull/3",
-			   "isDraft":true,"updatedAt":"2026-09-07T00:00:00Z","author":{"login":"stranger"},
+			   "isDraft":true,"updatedAt":"` + ago(48*time.Hour) + `","author":{"login":"stranger"},
 			   "repository":{"nameWithOwner":"o/r"}},
 			  {"number":4,"title":"already approved","url":"https://github.com/o/r/pull/4",
-			   "reviewDecision":"APPROVED","updatedAt":"2026-09-07T00:00:00Z",
+			   "reviewDecision":"APPROVED","updatedAt":"` + ago(48*time.Hour) + `",
 			   "author":{"login":"stranger"},"repository":{"nameWithOwner":"o/r"}},
 			  {"number":5,"title":"changes asked for","url":"https://github.com/o/r/pull/5",
-			   "reviewDecision":"CHANGES_REQUESTED","updatedAt":"2026-09-07T00:00:00Z",
+			   "reviewDecision":"CHANGES_REQUESTED","updatedAt":"` + ago(48*time.Hour) + `",
 			   "author":{"login":"stranger"},"repository":{"nameWithOwner":"o/r"}}
 			]},
 			"assigned":{"nodes":[]}
@@ -343,7 +343,7 @@ func TestInboxPagination(t *testing.T) {
 				out.WriteByte(',')
 			}
 			out.WriteString(`{"id":"` + strconv.Itoa(i) + `","reason":"author","unread":true,`)
-			out.WriteString(`"updated_at":"2026-09-08T15:43:11Z","repository":{"full_name":"o/r"},`)
+			out.WriteString(`"updated_at":"` + ago(time.Hour) + `","repository":{"full_name":"o/r"},`)
 			out.WriteString(`"subject":{"title":"n` + strconv.Itoa(i) + `","type":"Issue",`)
 			out.WriteString(`"url":"https://api.github.com/repos/o/r/issues/1"}}`)
 		}
@@ -773,20 +773,20 @@ func TestWorkSurfacesIncomingIssues(t *testing.T) {
 			"authored":{"nodes":[]},"reviewing":{"nodes":[]},"incoming":{"nodes":[]},"merged":{"nodes":[]},
 			"assigned":{"nodes":[{
 				"number":31,"title":"triaged to you","url":"https://github.com/o/r/issues/31",
-				"updatedAt":"2026-09-06T00:00:00Z","author":{"login":"colleague"},
+				"updatedAt":"` + ago(72*time.Hour) + `","author":{"login":"colleague"},
 				"repository":{"nameWithOwner":"o/r"}
 			}]},
 			"authoredIssues":{"nodes":[{
 				"number":44,"title":"yours","url":"https://github.com/o/r/issues/44",
-				"updatedAt":"2026-09-06T00:00:00Z","author":{"login":"tester"},
+				"updatedAt":"` + ago(72*time.Hour) + `","author":{"login":"tester"},
 				"repository":{"nameWithOwner":"o/r"}
 			}]},
 			"incomingIssues":{"nodes":[
 			  {"number":31,"title":"triaged to you","url":"https://github.com/o/r/issues/31",
-			   "updatedAt":"2026-09-06T00:00:00Z","author":{"login":"colleague"},
+			   "updatedAt":"` + ago(72*time.Hour) + `","author":{"login":"colleague"},
 			   "repository":{"nameWithOwner":"o/r"}},
 			  {"number":5,"title":"setup fails on first install","url":"https://github.com/o/r/issues/5",
-			   "updatedAt":"2026-09-07T00:00:00Z","author":{"login":"stranger"},
+			   "updatedAt":"` + ago(48*time.Hour) + `","author":{"login":"stranger"},
 			   "repository":{"nameWithOwner":"o/r"},
 			   "labels":{"nodes":[{"name":"bug","color":"d73a4a"}]}}
 			]}
