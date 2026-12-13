@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Arming a watch, in the order the sentence is built: what to watch, what
@@ -51,7 +52,7 @@ Column {
   // walking the form after a pick.
   component FormField: TextField {
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     font.family: form.fontFamily
     Keys.onEscapePressed: form.cancel()
     onAccepted: if (form.complete) form.submit()
@@ -59,7 +60,7 @@ Column {
 
   component FormMenu: Dropdown {
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: form.fontFamily
     hasCursor: activeFocus
     Keys.onPressed: function (event) {
@@ -79,7 +80,7 @@ Column {
 
   component FormSearch: SearchableDropdown {
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: form.fontFamily
     hasCursor: activeFocus
     Keys.onEscapePressed: form.cancel()
@@ -321,7 +322,7 @@ Column {
     }
     value: form.operator
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: form.fontFamily
     fontSize: Style.font.caption
     onChanged: function(v) { form.operator = v }
@@ -339,7 +340,7 @@ Column {
       options: [{ value: "above", label: "above" }, { value: "below", label: "below" }]
       value: form.side
       foreground: form.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: form.fontFamily
       fontSize: Style.font.caption
       KeyNavigation.tab: boundField
@@ -442,7 +443,7 @@ Column {
       options: [{ value: "=", label: "is" }, { value: "~=", label: "contains" }]
       value: form.whereOp
       foreground: form.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: form.fontFamily
       fontSize: Style.font.caption
       KeyNavigation.tab: whereValueField
@@ -484,7 +485,7 @@ Column {
     ]
     value: (form.editing && !form.expiryTouched) ? "" : String(form.expiryDays)
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: form.fontFamily
     fontSize: Style.font.caption
     KeyNavigation.tab: standingToggle
@@ -507,7 +508,7 @@ Column {
       : "Rings once, then disarms itself."
     checked: form.standing
     foreground: form.foreground
-    accent: Color.accent
+    accent: Commons.Color.accent
     fontFamily: form.fontFamily
     onClicked: form.standing = !form.standing
   }
@@ -577,7 +578,7 @@ Column {
       enabled: form.complete
       opacity: form.complete ? 1.0 : 0.45
       foreground: form.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: form.fontFamily
       fontSize: Style.font.body
       KeyNavigation.tab: cancelButton
@@ -594,7 +595,7 @@ Column {
       bordered: true
       focusable: true
       foreground: form.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: form.fontFamily
       fontSize: Style.font.body
       KeyNavigation.tab: pathDropdown

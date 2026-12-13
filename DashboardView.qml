@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // The landing view, ordered by who is blocked: other people first, then your
@@ -178,14 +179,14 @@ Column {
   function prBadges(pr) {
     var out = []
     if (pr.checksState === "FAILURE" || pr.checksState === "ERROR")
-      out.push({ text: "CI FAILED", tone: Color.urgent, loud: true })
+      out.push({ text: "CI FAILED", tone: Commons.Color.urgent, loud: true })
     else if (pr.checksState === "SUCCESS")
       out.push({ text: "CI PASS", tone: view.owner.toneOk })
     else if (pr.checksState === "PENDING")
-      out.push({ text: "CI RUNNING", tone: Color.accent })
+      out.push({ text: "CI RUNNING", tone: Commons.Color.accent })
 
     if (pr.reviewDecision === "CHANGES_REQUESTED")
-      out.push({ text: "SENT BACK", tone: Color.urgent, loud: true })
+      out.push({ text: "SENT BACK", tone: Commons.Color.urgent, loud: true })
     else if (pr.reviewDecision === "APPROVED")
       out.push({ text: "APPROVED", tone: view.owner.toneOk })
 
@@ -199,7 +200,7 @@ Column {
     // Detached work is a notice so the bar stays on the local tier, but the
     // badge shouts, as it does in the repositories view.
     var loud = f.severity === "urgent" || f.kind === "detached-work"
-    return [{ text: label, tone: loud ? Color.urgent : Color.accent, loud: loud }]
+    return [{ text: label, tone: loud ? Commons.Color.urgent : Commons.Color.accent, loud: loud }]
   }
 
   function factIcon(f) {
@@ -217,7 +218,7 @@ Column {
   function luma(c) {
     return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
   }
-  readonly property bool lightPanel: view.luma(Color.background) >= 0.5
+  readonly property bool lightPanel: view.luma(Commons.Color.background) >= 0.5
   function labelTone(hex) {
     var c = Qt.color("#" + String(hex || "888888"))
     var l = view.luma(c)
@@ -243,9 +244,9 @@ Column {
 
   function inboxBadge(n) {
     var reason = String(n.reason || "").toUpperCase().replace("_", " ")
-    var tone = Color.accent
+    var tone = Commons.Color.accent
     if (n.reason === "review_requested" || n.reason === "mention" || n.reason === "assign")
-      tone = Color.urgent
+      tone = Commons.Color.urgent
     if (n.reason === "ci_activity") tone = view.owner.toneOk
     return [{ text: reason, tone: tone }]
   }
@@ -337,7 +338,7 @@ Column {
         required property int index
         readonly property bool hidden: view.isHidden(modelData.key)
         // The chip's own hue: red while its section holds urgent work.
-        readonly property color hue: modelData.urgent ? Color.urgent : Color.accent
+        readonly property color hue: modelData.urgent ? Commons.Color.urgent : Commons.Color.accent
         Layout.fillWidth: true
         // Lit means shown, hue means urgent, and the two never mix: a lit
         // chip fills with its own hue at the theme's selected alpha, a
@@ -368,8 +369,8 @@ Column {
       text: "Show all"
       hasCursor: view.owner.cursor === 0 && view.owner.actionIndex === view.filters.length
       bordered: true
-      foreground: Color.accent
-      accent: Color.accent
+      foreground: Commons.Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       fontSize: Style.font.caption
       horizontalPadding: Style.space(8)
@@ -415,7 +416,7 @@ Column {
       visible: view.showReviews
       icon: view.owner.iconReview
       text: "WAITING ON YOU"
-      tone: Color.urgent
+      tone: Commons.Color.urgent
     }
 
     Repeater {
@@ -426,13 +427,13 @@ Column {
         hasCursor: view.owner.cursor === view.reviewOffset + index
         width: listColumn.width
         icon: view.owner.iconPr
-        tone: Color.urgent
+        tone: Commons.Color.urgent
         urgent: true
         fontFamily: view.fontFamily
         title: view.shortRepo(modelData.repo) + " #" + modelData.number + "  " + modelData.title
         subtitle: "by " + modelData.author + " · " + view.ago(modelData.updatedAt)
         // Both wait on the same person, but only one of them was asked for.
-        badges: [{ text: modelData.incoming ? "ON YOURS" : "REVIEW", tone: Color.urgent, loud: true }]
+        badges: [{ text: modelData.incoming ? "ON YOURS" : "REVIEW", tone: Commons.Color.urgent, loud: true }]
         onActivated: view.owner.openUrl(modelData.url)
       }
     }
@@ -442,7 +443,7 @@ Column {
       visible: view.showIncoming
       icon: view.owner.iconIssue
       text: "REPORTED ON YOUR REPOSITORIES"
-      tone: Color.urgent
+      tone: Commons.Color.urgent
     }
 
     Repeater {
@@ -453,12 +454,12 @@ Column {
         hasCursor: view.owner.cursor === view.incomingOffset + index
         width: listColumn.width
         icon: view.owner.iconIssue
-        tone: Color.urgent
+        tone: Commons.Color.urgent
         urgent: true
         fontFamily: view.fontFamily
         title: view.shortRepo(modelData.repo) + " #" + modelData.number + "  " + modelData.title
         subtitle: "by " + modelData.author + " · " + view.ago(modelData.updatedAt)
-        badges: [{ text: "ON YOURS", tone: Color.urgent, loud: true }].concat(view.labelBadges(modelData))
+        badges: [{ text: "ON YOURS", tone: Commons.Color.urgent, loud: true }].concat(view.labelBadges(modelData))
         // Labels are compact and already capped by labelBadges.
         maxBadges: 1 + view.maxLabels + 1
         onActivated: view.owner.openUrl(modelData.url)
@@ -470,7 +471,7 @@ Column {
       visible: view.showBroken
       icon: view.owner.iconPr
       text: "YOUR PULL REQUESTS NEED ATTENTION"
-      tone: Color.urgent
+      tone: Commons.Color.urgent
     }
 
     Repeater {
@@ -481,7 +482,7 @@ Column {
         hasCursor: view.owner.cursor === view.brokenOffset + index
         width: listColumn.width
         icon: view.owner.iconPr
-        tone: Color.urgent
+        tone: Commons.Color.urgent
         urgent: true
         fontFamily: view.fontFamily
         title: view.shortRepo(modelData.repo) + " #" + modelData.number + "  " + modelData.title
@@ -504,7 +505,7 @@ Column {
       visible: view.showFacts
       icon: view.owner.iconExchange
       text: "NEEDS RECONCILING"
-      tone: view.urgentFacts > 0 ? Color.urgent : view.quiet
+      tone: view.urgentFacts > 0 ? Commons.Color.urgent : view.quiet
     }
 
     Repeater {
@@ -515,7 +516,7 @@ Column {
         hasCursor: view.owner.cursor === view.factOffset + index
         width: listColumn.width
         icon: view.factIcon(modelData)
-        tone: modelData.severity === "urgent" ? Color.urgent : Color.accent
+        tone: modelData.severity === "urgent" ? Commons.Color.urgent : Commons.Color.accent
         urgent: modelData.severity === "urgent"
         fontFamily: view.fontFamily
         title: modelData.summary
@@ -546,7 +547,7 @@ Column {
         hasCursor: view.owner.cursor === view.inboxOffset + index
         width: listColumn.width
         icon: modelData.type === "PullRequest" ? view.owner.iconPr : view.owner.iconIssue
-        tone: Color.accent
+        tone: Commons.Color.accent
         fontFamily: view.fontFamily
         title: modelData.title
         subtitle: modelData.repo + " · " + view.ago(modelData.updatedAt)
@@ -570,7 +571,7 @@ Column {
         hasCursor: view.owner.cursor === view.openedOffset + index
         width: listColumn.width
         icon: view.owner.iconIssue
-        tone: Color.accent
+        tone: Commons.Color.accent
         fontFamily: view.fontFamily
         title: "#" + modelData.number + "  " + modelData.title
         subtitle: modelData.repo + " · " + view.ago(modelData.updatedAt)
@@ -655,7 +656,7 @@ Column {
         value: view.att ? String(view.att.unpushedTotal) : "0"
         label: "unpushed"
         icon: view.owner.iconBranch
-        valueColor: Color.accent
+        valueColor: Commons.Color.accent
       }
 
       Figure {
@@ -663,7 +664,7 @@ Column {
         value: view.att ? String(view.att.interrupted) : "0"
         label: "interrupted"
         icon: view.owner.iconWarn
-        valueColor: Color.urgent
+        valueColor: Commons.Color.urgent
       }
     }
 
@@ -673,7 +674,7 @@ Column {
       hasCursor: view.owner.cursor === view.moreRow
       bordered: true
       foreground: view.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       fontSize: Style.font.caption
       onClicked: view.owner.setView("repos")

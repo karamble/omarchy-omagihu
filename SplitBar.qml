@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Two counts that share one bar: commits only here against commits only
 // there, so the distance from the upstream is seen, not only read.
@@ -8,7 +9,7 @@ Item {
 
   property real ahead: 0
   property real behind: 0
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
 
   readonly property real total: Math.max(1e-9, split.ahead + split.behind)
 
@@ -28,8 +29,8 @@ Item {
     radius: height / 2
     gradient: Gradient {
       orientation: Gradient.Horizontal
-      GradientStop { position: 0.0; color: Util.alpha(Color.accent, 1.0) }
-      GradientStop { position: 1.0; color: Util.alpha(Color.accent, 0.45) }
+      GradientStop { position: 0.0; color: Util.alpha(Commons.Color.accent, 1.0) }
+      GradientStop { position: 1.0; color: Util.alpha(Commons.Color.accent, 0.45) }
     }
   }
 

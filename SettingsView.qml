@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // What the daemon is doing and which identities it speaks for. Tokens never
@@ -178,7 +179,7 @@ Column {
           readonly property bool isSelected: isOff
             ? !view.owner.monitoring
             : (view.owner.monitoring && view.owner.intervalMin === modelData.value)
-          readonly property color tone: isOff ? Color.urgent : Color.accent
+          readonly property color tone: isOff ? Commons.Color.urgent : Commons.Color.accent
 
           width: Style.space(46)
           implicitHeight: Style.space(24)
@@ -218,7 +219,7 @@ Column {
                + "against the rate limit.")
             : ("Asleep. No request leaves this machine, no repository is inspected, and no git "
                + "process runs. The last snapshot below is what was known when it stopped.")
-      color: view.owner.monitoring ? view.faint : Color.urgent
+      color: view.owner.monitoring ? view.faint : Commons.Color.urgent
       font.family: view.fontFamily
       font.pixelSize: Style.font.caption
     }
@@ -250,7 +251,7 @@ Column {
         description: domain.modelData.hint
         checked: view.owner.notifyEnabled(domain.modelData.key)
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         onClicked: view.owner.setNotify(domain.modelData.key, !view.owner.notifyEnabled(domain.modelData.key))
       }
@@ -294,7 +295,7 @@ Column {
         iconText: view.owner.iconWarn
         bordered: true
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         onClicked: view.owner.runSetupCommand("roots")
@@ -307,7 +308,7 @@ Column {
         iconText: view.owner.iconBranch
         bordered: true
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         onClicked: view.owner.runSetupCommand("add")
@@ -320,7 +321,7 @@ Column {
         iconText: view.owner.iconDot
         bordered: true
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         onClicked: view.owner.runSetupCommand("mcp")
@@ -333,7 +334,7 @@ Column {
         iconText: view.owner.iconCheck
         bordered: true
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         onClicked: view.owner.runSetupCommand("status")
@@ -375,7 +376,7 @@ Column {
                  + "no branch is moved, nothing is merged, the working tree is untouched."
       checked: view.owner.fetchEnabled
       foreground: view.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       onClicked: view.owner.setFetch(!view.owner.fetchEnabled, 0)
     }
@@ -399,10 +400,10 @@ Column {
           implicitHeight: Style.space(24)
           radius: Style.cornerRadius > 0 ? Style.space(4) : 0
           color: isSelected
-                 ? Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.25)
+                 ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.25)
                  : Util.alpha(view.foreground, 0.04)
           borderSpec: Border.controlSpec("normal",
-                        isSelected ? Color.accent : Util.alpha(view.foreground, 0.25), Color.accent)
+                        isSelected ? Commons.Color.accent : Util.alpha(view.foreground, 0.25), Commons.Color.accent)
 
           Text {
             anchors.centerIn: parent
@@ -411,7 +412,7 @@ Column {
             font.family: view.fontFamily
             font.pixelSize: Style.font.caption
             font.bold: parent.isSelected
-            color: parent.isSelected ? Color.accent : view.faint
+            color: parent.isSelected ? Commons.Color.accent : view.faint
           }
 
           MouseArea {
@@ -459,7 +460,7 @@ Column {
                  + "Served on the same loopback listener, behind the same bearer token."
       checked: view.owner.mcpEnabled
       foreground: view.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       onClicked: view.owner.setMCP(!view.owner.mcpEnabled)
     }
@@ -472,7 +473,7 @@ Column {
       radius: Style.cornerRadius > 0 ? Style.space(6) : 0
       color: Util.alpha(view.foreground, 0.04)
       border.width: 1
-      border.color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.25)
+      border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.25)
 
       Column {
         id: mcpInfo
@@ -490,7 +491,7 @@ Column {
           text: view.owner.mcpEnabled
                 ? ("Endpoint  http://" + view.owner.addr + "/mcp")
                 : "Disabled. The endpoint answers 404 until this is switched on."
-          color: view.owner.mcpEnabled ? Color.accent : view.quiet
+          color: view.owner.mcpEnabled ? Commons.Color.accent : view.quiet
           font.family: view.fontFamily
           font.pixelSize: Style.font.caption
           font.bold: true
@@ -539,9 +540,9 @@ Column {
       visible: view.owner.newToken !== ""
       implicitHeight: tokenBox.implicitHeight + Style.space(16)
       radius: Style.cornerRadius > 0 ? Style.space(6) : 0
-      color: Qt.rgba(Color.urgent.r, Color.urgent.g, Color.urgent.b, 0.08)
+      color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.08)
       border.width: 1
-      border.color: Qt.rgba(Color.urgent.r, Color.urgent.g, Color.urgent.b, 0.6)
+      border.color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.6)
 
       Column {
         id: tokenBox
@@ -555,7 +556,7 @@ Column {
         Text {
           textFormat: Text.PlainText
           text: "NEW BEARER TOKEN"
-          color: Color.urgent
+          color: Commons.Color.urgent
           font.family: view.fontFamily
           font.pixelSize: Style.font.caption
           font.bold: true
@@ -590,7 +591,7 @@ Column {
           selectByMouse: true
           wrapMode: TextEdit.WrapAnywhere
           text: view.owner.newEntry
-          color: Color.accent
+          color: Commons.Color.accent
           font.family: view.fontFamily
           font.pixelSize: Style.font.caption
         }
@@ -648,8 +649,8 @@ Column {
         text: armed ? "Confirm: recycle token" : "Recycle bearer token"
         iconText: view.owner.iconWarn
         bordered: true
-        foreground: armed ? Color.urgent : view.foreground
-        accent: Color.urgent
+        foreground: armed ? Commons.Color.urgent : view.foreground
+        accent: Commons.Color.urgent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         onClicked: {
@@ -706,7 +707,7 @@ Column {
             bits.push("organisations incomplete: the token has no read:org scope")
           return line + "  ·  " + bits.join(" · ")
         }
-        color: (modelData.inboxError || modelData.workError) ? Color.urgent : view.body
+        color: (modelData.inboxError || modelData.workError) ? Commons.Color.urgent : view.body
         font.family: view.fontFamily
         font.pixelSize: Style.font.caption
       }
@@ -716,7 +717,7 @@ Column {
       textFormat: Text.PlainText
       visible: view.accounts.length === 0
       text: "No accounts. Run bin/omagihu-setup init."
-      color: Color.urgent
+      color: Commons.Color.urgent
       font.family: view.fontFamily
       font.pixelSize: Style.font.caption
     }
@@ -757,7 +758,7 @@ Column {
       // errors is every live poll error, one line per account and plane.
       visible: !!(view.health && view.health.errors && view.health.errors.length > 0)
       text: (view.health && view.health.errors) ? view.health.errors.join("\n") : ""
-      color: Color.urgent
+      color: Commons.Color.urgent
       font.family: view.fontFamily
       font.pixelSize: Style.font.caption
     }
@@ -780,7 +781,7 @@ Column {
       label: "Local repository risk can light the bar"
       checked: view.owner.countLocalRisk
       foreground: view.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       onClicked: view.owner.settings.countLocalRisk = !view.owner.countLocalRisk
     }

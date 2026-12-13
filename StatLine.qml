@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // One label and value line of a grid. Labels share one column so the values
 // line up down the whole card. A value that does not fit wraps under itself
@@ -11,7 +12,7 @@ Item {
 
   // { label, value, tone, bold, bar: { ahead, behind } }
   property var row: ({})
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   property int labelColumn: Style.space(84)
 

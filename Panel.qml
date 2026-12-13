@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Omagihu is developer and account centric: the bar answers "does anything want
@@ -111,7 +112,7 @@ Panel {
   property bool helperStale: false
   property string lastError: ""
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   readonly property var alerts: snap && snap.alerts ? snap.alerts : []
@@ -790,8 +791,8 @@ Panel {
     foreground: {
       if (root.helperMissing) return Util.alpha(root.foreground, 0.5)
       if (root.level === "asleep") return Util.alpha(root.foreground, 0.4)
-      if (root.level === "urgent") return Color.urgent
-      if (root.level === "warn") return Color.accent
+      if (root.level === "urgent") return Commons.Color.urgent
+      if (root.level === "warn") return Commons.Color.accent
       if (root.level === "notice") return Util.alpha(root.foreground, 0.8)
       return root.foreground
     }
@@ -949,7 +950,7 @@ Panel {
                 if (!root.monitoring) return "ASLEEP · NOTHING LEAVES THIS MACHINE"
                 return String(root.attention ? root.attention.summary : "").toUpperCase()
               }
-              color: root.level === "urgent" ? Color.urgent : Util.alpha(root.foreground, 0.6)
+              color: root.level === "urgent" ? Commons.Color.urgent : Util.alpha(root.foreground, 0.6)
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
               font.bold: true
@@ -968,7 +969,7 @@ Panel {
               tooltipText: "Refresh now  (r)"
               iconText: root.iconRefresh
               foreground: root.foreground
-              accent: Color.accent
+              accent: Commons.Color.accent
               fontFamily: root.fontFamily
               fontSize: Style.font.caption
               bordered: true
@@ -995,7 +996,7 @@ Panel {
             ]
             value: root.view
             foreground: root.foreground
-            accent: Color.accent
+            accent: Commons.Color.accent
             fontFamily: root.fontFamily
             onChanged: function(v) { root.setView(v) }
           }
@@ -1012,7 +1013,7 @@ Panel {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: root.iconBell
-              color: (!root.monitoring && root.armedCount > 0) ? Color.urgent : root.foreground
+              color: (!root.monitoring && root.armedCount > 0) ? Commons.Color.urgent : root.foreground
               opacity: root.view === "alerts" ? 1.0 : (bellHover.hovered ? 0.8 : 0.45)
               font.family: root.fontFamily
               font.pixelSize: Style.font.icon
@@ -1043,7 +1044,7 @@ Panel {
                 width: Style.space(5)
                 height: width
                 radius: width / 2
-                color: root.monitoring ? Color.accent : Color.urgent
+                color: root.monitoring ? Commons.Color.accent : Commons.Color.urgent
               }
             }
 
@@ -1086,7 +1087,7 @@ Panel {
             text: "The helpers were built before the source they came from. "
                 + "Updating the plugin fetches the code but does not compile it, "
                 + "so anything added since the last build is missing here."
-            color: Color.accent
+            color: Commons.Color.accent
             font.family: root.fontFamily
             font.pixelSize: Style.font.body
           }
@@ -1096,7 +1097,7 @@ Panel {
             iconText: root.iconRefresh
             bordered: true
             foreground: root.foreground
-            accent: Color.accent
+            accent: Commons.Color.accent
             fontFamily: root.fontFamily
             fontSize: Style.font.body
             onClicked: root.runRebuild()
@@ -1138,7 +1139,7 @@ Panel {
             iconText: root.iconRefresh
             bordered: true
             foreground: root.foreground
-            accent: Color.accent
+            accent: Commons.Color.accent
             fontFamily: root.fontFamily
             fontSize: Style.font.body
             onClicked: root.runBuildAndInstall()
@@ -1158,7 +1159,7 @@ Panel {
           Text {
             textFormat: Text.PlainText
             text: "  cd " + root.pluginDir + "\n  make && ./bin/omagihu-setup install"
-            color: Color.accent
+            color: Commons.Color.accent
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
           }
@@ -1183,7 +1184,7 @@ Panel {
           wrapMode: Text.WordWrap
           visible: root.lastError !== "" && !root.helperMissing
           text: root.lastError
-          color: Color.urgent
+          color: Commons.Color.urgent
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
         }
@@ -1200,7 +1201,7 @@ Panel {
         visible: flick.contentHeight > flick.height
         y: flick.visibleArea.yPosition * flick.height
         height: Math.max(Style.space(16), flick.visibleArea.heightRatio * flick.height)
-        color: Color.popups.text
+        color: Commons.Color.popups.text
         opacity: 0.3
       }
     }

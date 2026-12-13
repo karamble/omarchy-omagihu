@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // The alerts board. A watch here is a standing question put to the daemon:
@@ -68,10 +69,10 @@ Column {
   }
 
   function statusTone(status) {
-    if (status === "delivery-failed") return Color.urgent
-    if (status === "no-sample") return Qt.lighter(Color.urgent, 1.3)
+    if (status === "delivery-failed") return Commons.Color.urgent
+    if (status === "no-sample") return Qt.lighter(Commons.Color.urgent, 1.3)
     if (status === "fired") return view.owner.toneOk
-    if (status === "armed") return Color.accent
+    if (status === "armed") return Commons.Color.accent
     return view.dim
   }
 
@@ -141,7 +142,7 @@ Column {
     if (!view.isYours(a)) out.push({ label: "armed by", value: String(a.armedBy), tone: view.body })
     if (a.reason) out.push({ label: "reason", value: String(a.reason), tone: view.body })
     if (a.state && a.state.deliveryError)
-      out.push({ label: "delivery", value: "failed: " + String(a.state.deliveryError), tone: Color.urgent })
+      out.push({ label: "delivery", value: "failed: " + String(a.state.deliveryError), tone: Commons.Color.urgent })
     return out
   }
 
@@ -281,7 +282,7 @@ Column {
         hasCursor: view.owner.cursor === 0 && view.owner.actionIndex === index
         bordered: true
         foreground: view.foreground
-        accent: Color.accent
+        accent: Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         horizontalPadding: Style.space(8)
@@ -298,7 +299,7 @@ Column {
                  && view.owner.actionIndex === view.filters.length
       bordered: true
       foreground: view.foreground
-      accent: Color.accent
+      accent: Commons.Color.accent
       fontFamily: view.fontFamily
       fontSize: Style.font.caption
       horizontalPadding: Style.space(8)
@@ -329,7 +330,7 @@ Column {
     wrapMode: Text.WordWrap
     visible: view.owner.armError !== ""
     text: view.owner.armError
-    color: Color.urgent
+    color: Commons.Color.urgent
     font.family: view.fontFamily
     font.pixelSize: Style.font.caption
   }
@@ -437,7 +438,7 @@ Column {
     wrapMode: Text.WordWrap
     visible: !view.owner.monitoring && view.owner.armedCount > 0
     text: "Monitoring is off, so nothing is being sampled and none of these can fire."
-    color: Color.urgent
+    color: Commons.Color.urgent
     font.family: view.fontFamily
     font.pixelSize: Style.font.caption
   }

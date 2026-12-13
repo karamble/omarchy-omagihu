@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // One headline figure: a large value over a quiet label, with the label's
 // glyph beside the word so the mark is learned and never a puzzle.
@@ -9,7 +10,7 @@ Column {
   property string value: ""
   property string label: ""
   property string icon: ""
-  property color foreground: Color.foreground
+  property color foreground: Commons.Color.foreground
   property color valueColor: stat.foreground
   property string fontFamily: Style.font.family
 

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // One row of a list: a leading glyph, a title that elides, an optional second
@@ -15,7 +16,7 @@ Rectangle {
   property string title: ""
   property string subtitle: ""
   // Drives the leading glyph, the left rule and the hover tint.
-  property color tone: Color.accent
+  property color tone: Commons.Color.accent
   // An urgent row keeps a visible edge even when the pointer is elsewhere.
   property bool urgent: false
   property string fontFamily: Style.font.family
@@ -52,7 +53,7 @@ Rectangle {
   // one has to be aimed at rather than caught by a stray click on the row.
   property string actionIcon: ""
   property string actionTooltip: ""
-  property color actionTone: Color.urgent
+  property color actionTone: Commons.Color.urgent
   // Keeps the action lit without the pointer on it, for the moment between
   // asking and confirming.
   property bool actionActive: false
@@ -75,7 +76,7 @@ Rectangle {
   color: {
     if (row.hot) return Qt.rgba(row.tone.r, row.tone.g, row.tone.b, 0.14)
     if (row.urgent) return Qt.rgba(row.tone.r, row.tone.g, row.tone.b, 0.07)
-    return Util.alpha(Color.foreground, 0.03)
+    return Util.alpha(Commons.Color.foreground, 0.03)
   }
   border.width: row.urgent || row.hot ? 1 : 0
   border.color: Qt.rgba(row.tone.r, row.tone.g, row.tone.b, row.hot ? 0.8 : 0.35)
@@ -125,7 +126,7 @@ Rectangle {
         Layout.fillWidth: true
         textFormat: Text.PlainText
         text: row.title
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: row.fontFamily
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight
@@ -136,7 +137,7 @@ Rectangle {
         visible: row.subtitle !== ""
         textFormat: Text.PlainText
         text: row.subtitle
-        color: Util.alpha(Color.foreground, 0.55)
+        color: Util.alpha(Commons.Color.foreground, 0.55)
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption
         elide: Text.ElideRight
@@ -154,8 +155,8 @@ Rectangle {
         text: pill.modelData.text !== undefined ? pill.modelData.text : ""
         // The fold pill is quiet until the row is hot or open; a click on it
         // falls through to the row, which is what discloses.
-        tone: pill.fold ? (row.hot || row.disclosed ? Color.accent : Util.alpha(Color.foreground, 0.7))
-                        : (pill.modelData.tone !== undefined ? pill.modelData.tone : Color.accent)
+        tone: pill.fold ? (row.hot || row.disclosed ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, 0.7))
+                        : (pill.modelData.tone !== undefined ? pill.modelData.tone : Commons.Color.accent)
         loud: pill.fold ? row.disclosed : pill.modelData.loud === true
         compact: pill.modelData.compact === true
         fontFamily: row.fontFamily
@@ -175,7 +176,7 @@ Rectangle {
         visible: row.hot || row.disclosed
         textFormat: Text.PlainText
         text: row.disclosed ? row.discloseOpenIcon : row.discloseIcon
-        color: row.disclosed ? row.tone : Util.alpha(Color.foreground, 0.5)
+        color: row.disclosed ? row.tone : Util.alpha(Commons.Color.foreground, 0.5)
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption
       }
@@ -193,7 +194,7 @@ Rectangle {
         text: row.actionIcon
         // Quiet until aimed at, then it says what it is.
         color: (actionMouse.containsMouse || row.actionActive || row.actionHasCursor)
-               ? row.actionTone : Util.alpha(Color.foreground, 0.45)
+               ? row.actionTone : Util.alpha(Commons.Color.foreground, 0.45)
         font.family: row.fontFamily
         font.pixelSize: Style.font.body
 
@@ -239,7 +240,7 @@ Rectangle {
         id: hiddenPill
         required property var modelData
         text: hiddenPill.modelData.text !== undefined ? hiddenPill.modelData.text : ""
-        tone: hiddenPill.modelData.tone !== undefined ? hiddenPill.modelData.tone : Color.accent
+        tone: hiddenPill.modelData.tone !== undefined ? hiddenPill.modelData.tone : Commons.Color.accent
         loud: hiddenPill.modelData.loud === true
         compact: hiddenPill.modelData.compact === true
         fontFamily: row.fontFamily

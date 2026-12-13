@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // The local plane. Checkouts arrive already sorted, at-risk repositories
@@ -273,9 +274,9 @@ Column {
     if (st.pushedAt) out.push({ label: "pushed", value: view.ago(st.pushedAt), tone: body })
     if (st.defaultBranch) out.push({ label: "branch", value: st.defaultBranch, tone: body })
     if (st.license) out.push({ label: "licence", value: st.license, tone: body })
-    if (st.archived) out.push({ label: "status", value: "archived", tone: Color.urgent, bold: true })
+    if (st.archived) out.push({ label: "status", value: "archived", tone: Commons.Color.urgent, bold: true })
     if (st.private) out.push({ label: "visibility", value: "private", tone: body })
-    if (answer.stale && answer.error) out.push({ label: "refresh", value: "failed: " + answer.error, tone: Color.urgent })
+    if (answer.stale && answer.error) out.push({ label: "refresh", value: "failed: " + answer.error, tone: Commons.Color.urgent })
     return out
   }
 
@@ -325,11 +326,11 @@ Column {
     var worst = quiet
     for (var i = 0; i < drift.length; i++) {
       var urgent = drift[i].severity === "urgent"
-      attention.push({ summary: drift[i].summary, detail: drift[i].detail || "", tone: urgent ? Color.urgent : Color.accent })
-      if (urgent) worst = Color.urgent
-      else if (worst !== Color.urgent) worst = Color.accent
+      attention.push({ summary: drift[i].summary, detail: drift[i].detail || "", tone: urgent ? Commons.Color.urgent : Commons.Color.accent })
+      if (urgent) worst = Commons.Color.urgent
+      else if (worst !== Commons.Color.urgent) worst = Commons.Color.accent
     }
-    if (r.error) { attention.push({ summary: "could not inspect: " + r.error, detail: "", tone: Color.urgent }); worst = Color.urgent }
+    if (r.error) { attention.push({ summary: "could not inspect: " + r.error, detail: "", tone: Commons.Color.urgent }); worst = Commons.Color.urgent }
     if (r.prunable) attention.push({ summary: "stale registration: " + r.prunable, detail: "git worktree prune clears it", tone: body })
     if (attention.length > 0) out.push({ key: "attention", title: "ATTENTION", icon: view.owner.iconWarn, facts: attention, tone: worst })
 
@@ -345,7 +346,7 @@ Column {
     if (r.detached)
       repository.push({ label: "HEAD",
         value: (r.stranded || 0) > 0 ? "detached, on no branch" : "detached",
-        tone: Color.accent })
+        tone: Commons.Color.accent })
     var remotes = r.remotes || {}
     var names = Object.keys(remotes)
     if (names.length === 0) repository.push({ label: "remote", value: "none", tone: quiet })
@@ -405,16 +406,16 @@ Column {
   function repoBadges(r) {
     var out = []
     if (view.isInterrupted(r))
-      out.push({ text: String(r.operation).toUpperCase(), tone: Color.urgent, loud: true })
+      out.push({ text: String(r.operation).toUpperCase(), tone: Commons.Color.urgent, loud: true })
     if ((r.unpushed || 0) > 0)
-      out.push({ text: r.unpushed + " UNPUSHED", tone: Color.accent, loud: (r.unpushed || 0) > 20 })
+      out.push({ text: r.unpushed + " UNPUSHED", tone: Commons.Color.accent, loud: (r.unpushed || 0) > 20 })
     var drift = view.factsByPath[r.path] || []
     for (var i = 0; i < drift.length; i++) {
       // Detached work is a notice so the bar stays on the local tier, but it
       // is the one local state where commits can vanish, so the badge shouts.
       var loud = drift[i].severity === "urgent" || drift[i].kind === "detached-work"
       out.push({ text: view.owner.factLabel(drift[i].kind),
-                 tone: loud ? Color.urgent : Color.accent,
+                 tone: loud ? Commons.Color.urgent : Commons.Color.accent,
                  loud: loud })
     }
     var d = view.dirtyCount(r)
@@ -433,9 +434,9 @@ Column {
   function groupBadges(g) {
     var out = []
     if (g.operation !== "")
-      out.push({ text: String(g.operation).toUpperCase(), tone: Color.urgent, loud: true })
+      out.push({ text: String(g.operation).toUpperCase(), tone: Commons.Color.urgent, loud: true })
     if (g.unpushed > 0)
-      out.push({ text: g.unpushed + " UNPUSHED", tone: Color.accent, loud: g.unpushed > 20 })
+      out.push({ text: g.unpushed + " UNPUSHED", tone: Commons.Color.accent, loud: g.unpushed > 20 })
     if (g.changed > 0) out.push({ text: g.changed + " CHANGED", tone: view.quietTone })
     if (g.stale > 0) out.push({ text: g.stale + " STALE", tone: view.quiet })
     if (out.length === 0) out.push({ text: "CLEAN", tone: view.owner.toneOk })
@@ -451,8 +452,8 @@ Column {
   }
 
   function rowTone(r) {
-    if (view.isInterrupted(r)) return Color.urgent
-    if ((r.unpushed || 0) > 0) return Color.accent
+    if (view.isInterrupted(r)) return Commons.Color.urgent
+    if ((r.unpushed || 0) > 0) return Commons.Color.accent
     if (r.dirty === true) return view.quietTone
     return view.owner.toneOk
   }
@@ -557,8 +558,8 @@ Column {
         selected: view.filter === modelData.key
         hasCursor: view.owner.cursor === 0 && view.owner.actionIndex === index
         bordered: true
-        foreground: modelData.urgent && n > 0 ? Color.urgent : view.foreground
-        accent: modelData.urgent && n > 0 ? Color.urgent : Color.accent
+        foreground: modelData.urgent && n > 0 ? Commons.Color.urgent : view.foreground
+        accent: modelData.urgent && n > 0 ? Commons.Color.urgent : Commons.Color.accent
         fontFamily: view.fontFamily
         fontSize: Style.font.caption
         horizontalPadding: Style.space(8)
@@ -623,7 +624,7 @@ Column {
           if (openable) return view.owner.iconOpen
           return ""
         }
-        actionTone: Color.accent
+        actionTone: Commons.Color.accent
         actionTooltip: {
           if (header) return view.isOpen(group) ? "Collapse" : "Show " + group.members.length + " checkouts"
           if (marked) return "Report the missing remote again"
@@ -736,7 +737,7 @@ Column {
                           anchors.centerIn: parent
                           textFormat: Text.PlainText
                           text: view.owner.iconClock
-                          color: clockMouse.containsMouse ? Color.accent : section.quiet
+                          color: clockMouse.containsMouse ? Commons.Color.accent : section.quiet
                           font.family: view.fontFamily
                           font.pixelSize: Style.font.caption
                         }
@@ -929,7 +930,7 @@ Column {
           Layout.alignment: Qt.AlignHCenter
           textFormat: Text.PlainText
           text: view.filter === "all" ? "No repositories found" : "Nothing in this filter"
-          color: view.filter === "all" ? Color.urgent : view.owner.toneOk
+          color: view.filter === "all" ? Commons.Color.urgent : view.owner.toneOk
           font.family: view.fontFamily
           font.pixelSize: Style.font.body
           font.bold: true

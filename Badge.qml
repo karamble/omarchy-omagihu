@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // A pill carrying one fact about a row: a CI verdict, an unpushed count, an
 // interrupted operation. Colour is the meaning, so a row can wear several and
@@ -8,7 +9,7 @@ Rectangle {
   id: badge
 
   property string text: ""
-  property color tone: Color.accent
+  property color tone: Commons.Color.accent
   property string fontFamily: Style.font.family
   // A quiet badge states a fact; a loud one is asking for something.
   property bool loud: false
