@@ -796,13 +796,15 @@ Panel {
     // live in the tooltip and the panel.
     text: root.iconBranch
     active: root.level === "urgent" || root.level === "warn"
+    // The bar's own foreground, not the theme's: on a transparent bar it is
+    // mixed against the wallpaper, and the panel below keeps root.foreground.
     foreground: {
-      if (root.helperMissing) return Util.alpha(root.foreground, 0.5)
-      if (root.level === "asleep") return Util.alpha(root.foreground, 0.4)
+      if (root.helperMissing) return Util.alpha(root.barForeground, 0.5)
+      if (root.level === "asleep") return Util.alpha(root.barForeground, 0.4)
       if (root.level === "urgent") return Commons.Color.urgent
       if (root.level === "warn") return Commons.Color.accent
-      if (root.level === "notice") return Util.alpha(root.foreground, 0.8)
-      return root.foreground
+      if (root.level === "notice") return Util.alpha(root.barForeground, 0.8)
+      return root.barForeground
     }
     tooltipText: {
       if (root.helperMissing) return "Omagihu: not built yet, run make in the plugin directory"
