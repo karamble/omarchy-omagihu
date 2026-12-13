@@ -17,7 +17,15 @@ Panel {
   moduleName: "karamble.omagihu"
   ipcTarget: "karamble.omagihu"
 
-  implicitWidth: button.implicitWidth
+  // Panel, unlike BarWidget, does not lift the bar's geometry off the host, so
+  // it is read here. On a left or right bar the widget spans the bar's
+  // thickness and one icon slot along it. BarIconButton sizes itself the same
+  // way and the popup places itself from bar.position, so this states the
+  // contract rather than adding a second layout.
+  readonly property bool vertical: bar ? bar.vertical === true : false
+  readonly property int barSize: bar && bar.barSize > 0 ? bar.barSize : Style.bar.sizeHorizontal
+
+  implicitWidth: vertical ? barSize : button.implicitWidth
   implicitHeight: button.implicitHeight
 
   // ---- settings, every fallback mirrors a manifest default
