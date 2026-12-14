@@ -200,6 +200,12 @@ func Demo() any {
 		},
 	}
 
+	// Every demo checkout has been trusted, so the screenshot shows what an
+	// inspected checkout looks like.
+	for i := range repos {
+		repos[i].Trusted = true
+	}
+
 	att := attention.Resolve(attention.Input{
 		Reviews:  reviews,
 		Authored: authored,

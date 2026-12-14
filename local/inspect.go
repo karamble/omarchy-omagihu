@@ -19,11 +19,16 @@ const gitTimeout = 10 * time.Second
 
 // Inspect gathers the full state of one checkout. It never returns an error:
 // a repository that cannot be read reports the problem in Repo.Error so one bad
-// checkout cannot blank the whole view.
+// checkout cannot blank the whole view. A checkout that is not trusted is
+// reported without starting git at all.
 func Inspect(ctx context.Context, path string) Repo {
+	if !Trusted(path) {
+		return untrustedRepo(path)
+	}
 	repo := Repo{
 		Path:       path,
 		Name:       filepath.Base(path),
+		Trusted:    true,
 		ObservedAt: time.Now(),
 	}
 
@@ -338,8 +343,17 @@ var gitRuns struct {
 	n map[string]int
 }
 
-// runGit executes git in dir with its own deadline.
+// gitPath is git itself, named absolutely so a directory early on PATH cannot
+// stand in for it.
+const gitPath = "/usr/bin/git"
+
+// runGit executes git in dir with its own deadline. Every git process this
+// package starts goes through here, and here a checkout that is not on the
+// trust list is refused before anything is started.
 func runGit(ctx context.Context, dir string, args ...string) (string, error) {
+	if !Trusted(dir) {
+		return "", ErrUntrusted
+	}
 	gitRuns.Lock()
 	if gitRuns.n == nil {
 		gitRuns.n = make(map[string]int)
@@ -350,7 +364,7 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, gitPath, args...)
 	cmd.Dir = dir
 	// Keep git from prompting for credentials or reading the user's pager.
 	cmd.Env = append(os.Environ(),

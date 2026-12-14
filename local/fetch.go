@@ -93,14 +93,19 @@ func (w *Watcher) fetchAll(ctx context.Context) {
 		return
 	}
 
+	// Untrusting a checkout must stop its fetches at once, not after the
+	// next sweep.
+	w.reloadTrust()
+
 	// Worktrees share one object store, so a repository is fetched once,
 	// from its main checkout when that is watched, and every checkout is
-	// re-read afterwards.
+	// re-read afterwards. An untrusted checkout is never fetched: a fetch
+	// runs the repository's own ssh command and credential helpers.
 	w.mu.Lock()
 	paths := make([]string, 0, len(w.repos))
 	fetchFrom := make(map[string]string)
 	for path, repo := range w.repos {
-		if len(repo.Remotes) == 0 {
+		if !repo.Trusted || !Trusted(path) || len(repo.Remotes) == 0 {
 			continue
 		}
 		paths = append(paths, path)

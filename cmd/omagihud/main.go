@@ -24,6 +24,7 @@ import (
 	"github.com/karamble/omarchy-omagihu/notify"
 	"github.com/karamble/omarchy-omagihu/poll"
 	filestore "github.com/karamble/omarchy-omagihu/store"
+	"github.com/karamble/omarchy-omagihu/trust"
 )
 
 // version is overridden at build time with -ldflags "-X main.version=...".
@@ -108,6 +109,10 @@ func run(ctx context.Context) error {
 		MaxDepth: *maxDepth,
 		Excludes: local.SplitList(*excludes),
 	}, logger, *refresh, local.DefaultRediscover)
+	// Git runs only in the checkouts on this list. The daemon reads it and
+	// never writes it: trusting a checkout is the helper's job, on the
+	// user's say.
+	watcher.SetTrustFile(trust.PathFor(store.Path()))
 
 	apiServer := api.NewServer(store, poller, watcher, logger, version)
 	// Come back in whatever state the switch was left in.

@@ -49,6 +49,10 @@ type State struct {
 	ReposAtRisk   int `json:"reposAtRisk"`
 	UnpushedTotal int `json:"unpushedTotal"`
 	Interrupted   int `json:"interrupted"`
+	// Untrusted is how many checkouts are listed without being inspected.
+	// It never raises a tier, but a clear bar must not read as if they had
+	// been looked at.
+	Untrusted int `json:"untrusted"`
 }
 
 // Input is everything the ladder considers.
@@ -90,6 +94,7 @@ func Resolve(in Input) State {
 	// One repository counts once however many of its checkouts are at risk;
 	// the commits and operations themselves are summed across all of them.
 	s.ReposAtRisk = local.RepositoriesAtRisk(in.Repos)
+	s.Untrusted = local.UntrustedCount(in.Repos)
 	for _, r := range in.Repos {
 		s.UnpushedTotal += r.Unpushed
 		if r.Operation != local.OpNone {
@@ -115,6 +120,9 @@ func Resolve(in Input) State {
 		s.Summary = plural(s.ReposAtRisk, "repo with local work", "repos with local work")
 	default:
 		s.Summary = "nothing waiting"
+		if s.Untrusted > 0 {
+			s.Summary += ", " + plural(s.Untrusted, "checkout not inspected", "checkouts not inspected")
+		}
 	}
 	return s
 }

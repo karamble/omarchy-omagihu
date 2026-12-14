@@ -410,6 +410,9 @@ type dashboardResponse struct {
 	// HiddenSections is what the panel keeps folded away. A view filter
 	// only: attention above is computed from the data whatever is hidden.
 	HiddenSections []string `json:"hiddenSections"`
+	// TrustError is why the trust list could not be read. While it is set
+	// no checkout is trusted, and the panel says why.
+	TrustError string `json:"trustError,omitempty"`
 }
 
 // handleDashboard serves the landing view: what is waiting, what is in flight,
@@ -439,6 +442,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		Accounts:       remote.Accounts,
 		LocalOnly:      s.localOnly(),
 		HiddenSections: s.hiddenSections(),
+		TrustError:     repos.TrustError,
 	}
 	writeJSON(w, s.logger, http.StatusOK, resp)
 }

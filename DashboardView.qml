@@ -666,6 +666,16 @@ Column {
         icon: view.owner.iconWarn
         valueColor: Commons.Color.urgent
       }
+
+      // Checkouts listed without being inspected. They raise nothing, but a
+      // quiet local figure must not read as if they had been looked at.
+      Figure {
+        visible: !!view.att && view.att.untrusted > 0
+        value: view.att ? String(view.att.untrusted) : "0"
+        label: "untrusted"
+        icon: view.owner.iconLock
+        valueColor: Commons.Color.accent
+      }
     }
 
     Button {

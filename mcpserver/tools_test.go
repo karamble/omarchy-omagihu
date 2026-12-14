@@ -94,7 +94,7 @@ var fixedRemote = &poll.Snapshot{
 // riskyRepo holds work that would be lost: unpushed commits and a rebase left
 // half finished.
 var riskyRepo = local.Repo{
-	Path: "/checkout/r", Name: "r", Branch: "watcher",
+	Path: "/checkout/r", Name: "r", Trusted: true, Branch: "watcher",
 	Upstream: "origin/watcher", Group: "/checkout/r/.git", Main: true,
 	Ahead: 2, Behind: 1,
 	Staged: 1, Modified: 2, Untracked: 1, Stashes: 1,
@@ -109,7 +109,7 @@ var riskyRepo = local.Repo{
 // calmRepo is dirty and nothing more, which is the normal state of a machine in
 // use: omagihu_risk must leave it out.
 var calmRepo = local.Repo{
-	Path: "/checkout/other", Name: "other", Branch: "main",
+	Path: "/checkout/other", Name: "other", Trusted: true, Branch: "main",
 	Upstream: "origin/main", Group: "/checkout/other/.git", Main: true,
 	Modified: 3,
 	Remotes:  map[string]string{"origin": "git@github.com:o/other.git"},
@@ -551,7 +551,7 @@ func TestReposToolCarriesEveryFieldAnAgentReads(t *testing.T) {
 
 	risky := row(t, out, 0, "repos")
 	wantKeys(t, "repos[0]", risky,
-		"path", "name", "branch", "upstream", "group", "main", "ahead", "behind",
+		"path", "name", "trusted", "branch", "upstream", "group", "main", "ahead", "behind",
 		"staged", "modified", "deleted", "untracked", "conflicted", "stashes",
 		"unpushed", "operation", "remotes", "last", "observedAt", "atRisk", "dirty")
 
@@ -601,7 +601,7 @@ func TestRiskToolReturnsOnlyTheCheckoutsHoldingWorkThatWouldBeLost(t *testing.T)
 	}
 	risky := row(t, out, 0, "repos")
 	wantKeys(t, "repos[0]", risky,
-		"path", "name", "branch", "unpushed", "operation", "atRisk", "dirty")
+		"path", "name", "trusted", "branch", "unpushed", "operation", "atRisk", "dirty")
 	if got := risky["path"]; got != "/checkout/r" {
 		t.Errorf("path is %v, want /checkout/r", got)
 	}
@@ -1353,5 +1353,44 @@ func fill(t *testing.T, v reflect.Value) {
 		}
 	default:
 		t.Fatalf("fill does not handle a %s", v.Kind())
+	}
+}
+
+// TestReposToolListsAnUntrustedCheckoutWithoutGitData: a checkout the user has
+// not trusted is still listed, flagged, and carries nothing only git could
+// have said, so an agent cannot mistake it for a clean one.
+func TestReposToolListsAnUntrustedCheckoutWithoutGitData(t *testing.T) {
+	src := stub(nil)
+	src.Local = fakeLocal{&local.Snapshot{TakenAt: sampledAt, Repos: []local.Repo{
+		{Path: "/checkout/copied", Name: "copied", Group: "/checkout/copied/.git", Main: true, ObservedAt: sampledAt},
+	}}}
+	out := call(t, serve(t, src), "omagihu_repos", nil)
+
+	entry := row(t, out, 0, "repos")
+	if got := entry["trusted"]; got != false {
+		t.Errorf("trusted is %v, want false", got)
+	}
+	if got := entry["branch"]; got != "" {
+		t.Errorf("branch is %v, want nothing read", got)
+	}
+	if entry["atRisk"] != false || entry["dirty"] != false {
+		t.Errorf("atRisk=%v dirty=%v, want neither claimed", entry["atRisk"], entry["dirty"])
+	}
+}
+
+// TestNoToolWidensTheTrustList pins the boundary from the agent's side: no
+// tool an MCP client can see trusts a checkout or names the list.
+func TestNoToolWidensTheTrustList(t *testing.T) {
+	res, err := serve(t, stub(&fakeAlerts{})).ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Tools) == 0 {
+		t.Fatal("no tools listed")
+	}
+	for _, tool := range res.Tools {
+		if strings.Contains(strings.ToLower(tool.Name), "trust") {
+			t.Errorf("tool %s touches the trust list", tool.Name)
+		}
 	}
 }

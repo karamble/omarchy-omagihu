@@ -66,8 +66,14 @@ type Commit struct {
 // Repo is everything known about one checkout. A repository with worktrees
 // is several checkouts sharing one Group.
 type Repo struct {
-	Path     string `json:"path"`
-	Name     string `json:"name"`
+	Path string `json:"path"`
+	Name string `json:"name"`
+
+	// Trusted says the user has put this checkout on the trust list, so git
+	// runs in it. An untrusted checkout is listed with its path, name and
+	// group and nothing else: every other field comes from git.
+	Trusted bool `json:"trusted"`
+
 	Branch   string `json:"branch"`
 	Upstream string `json:"upstream,omitempty"`
 	Detached bool   `json:"detached,omitempty"`
@@ -182,6 +188,10 @@ type Snapshot struct {
 	TakenAt time.Time `json:"takenAt"`
 	Roots   []string  `json:"roots"`
 	Repos   []Repo    `json:"repos"`
+
+	// TrustError is why the trust list could not be read. While it is set
+	// nothing counts as trusted, so the reason has to be on screen.
+	TrustError string `json:"trustError,omitempty"`
 }
 
 // ExpandPath resolves a leading ~ or $HOME against the current user's home.

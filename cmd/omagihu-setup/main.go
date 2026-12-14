@@ -23,6 +23,7 @@ import (
 
 	"github.com/karamble/omarchy-omagihu/accounts"
 	"github.com/karamble/omarchy-omagihu/local"
+	"github.com/karamble/omarchy-omagihu/trust"
 )
 
 func main() {
@@ -273,6 +274,15 @@ func uninstall(opts options) error {
 			fmt.Printf("removed %s\n", triggers)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("removing %s: %w", triggers, err)
+		}
+
+		// So is the trust list. A fresh install starts from nothing trusted,
+		// the same as an upgrade does.
+		trusted := trust.PathFor(file)
+		if err := os.Remove(trusted); err == nil {
+			fmt.Printf("removed %s\n", trusted)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("removing %s: %w", trusted, err)
 		}
 
 		// Only tidy the enclosing directory when it is ours and now empty.

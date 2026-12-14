@@ -177,6 +177,8 @@ Panel {
   readonly property string iconCheck: ""
   readonly property string iconCross: ""
   readonly property string iconClock: ""
+  // Font Awesome's lock, for a checkout git is not run in.
+  readonly property string iconLock: "\uf023"
   readonly property string iconWarn: ""
   readonly property string iconDot: ""
   readonly property string iconBell: ""
@@ -364,6 +366,17 @@ Panel {
     controlProc.running = true
   }
 
+  // Trusting a checkout lets git run in it. The helper writes the trust list
+  // itself: the daemon has no route for it, so nothing that holds the bearer
+  // token can trust a checkout. The daemon notices the write and inspects
+  // within a moment, which the second read below picks up.
+  property string trustError: ""
+  function trustCheckouts(paths) {
+    if (trustProc.running || !paths || paths.length === 0) return
+    trustProc.args = ["trust"].concat(paths)
+    trustProc.running = true
+  }
+
   // Recycling mints a new bearer token, which locks out every client holding
   // the old one. That is the point of it.
   function recycleToken() {
@@ -477,6 +490,7 @@ Panel {
         { p: setupProbe, n: "setup probe" },
         { p: fetchProc, n: "dashboard read" },
         { p: controlProc, n: "command" },
+        { p: trustProc, n: "trust" },
         { p: alertProc, n: "alerts read" },
         { p: catalogueProc, n: "catalogue read" },
         { p: agentsProc, n: "agents read" },
@@ -710,6 +724,35 @@ Panel {
         }
       }
     }
+  }
+
+  Process {
+    id: trustProc
+    clearEnvironment: true
+    environment: root.childEnv
+    property var args: []
+    command: [root.helperPath].concat(trustProc.args)
+    onExited: function(code, status) {
+      if (code === 0) root.trustError = ""
+      root.refresh()
+      trustSettle.restart()
+    }
+
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var msg = String(text || "").trim()
+        if (msg !== "") root.trustError = msg.replace(/^omagihu: /, "").split("\n")[0]
+      }
+    }
+  }
+
+  // The inspection the trust change starts lands after the first read.
+  Timer {
+    id: trustSettle
+    interval: 1500
+    repeat: false
+    onTriggered: root.refresh()
   }
 
   // Arming and disarming answer with a reason when they refuse, and that reason

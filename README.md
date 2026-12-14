@@ -225,6 +225,41 @@ reacts to git operations the instant they happen, so there is no scan budget and
 no repository cap. A timer sweeps for working tree edits, which never touch
 `.git`.
 
+### Trusted checkouts
+
+Every checkout under the roots is listed, but git runs only in the ones you have
+trusted. Git reads a repository's own `.git/config`, and some of its settings
+name a program for git to run: `core.fsmonitor` on every status,
+`core.sshCommand` and credential helpers on every fetch, filter drivers, hooks.
+A clone never carries those over from the remote, but a checkout copied or
+unpacked with its `.git` directory does, and a watcher that inspected it on
+sight would run that program as you. So a checkout nobody has trusted shows its
+name, path and lock, and nothing else: no status, no worktree listing, no fetch.
+
+Trust a checkout from its row in the Repos view, or every untrusted one at once
+from the row above the list, which first shows the untrusted list and only then
+offers to trust all of it. From a terminal:
+
+```bash
+bin/omagihu trust ~/go/src/github.com/you/project   # one or more paths
+bin/omagihu trust-all       # every checkout the daemon lists as untrusted
+bin/omagihu untrust <path>  # git stops running there
+bin/omagihu trusted         # what is trusted
+```
+
+The list is `~/.config/omagihu/trusted.json`, mode 0600, beside the account
+store. Only the helper writes it. The daemon reads it, notices a change within a
+second, and has no route that writes it; no MCP tool touches it either, so
+holding the bearer token does not decide where git runs. A list that is a link,
+or readable by others, is refused, and then nothing is trusted and the panel
+says why. Git itself is run as `/usr/bin/git`, never whatever comes first on
+`PATH`.
+
+Updating from a version without trust lists every checkout as untrusted once,
+on purpose: carrying an old install over as trusted would trust whatever was
+already sitting in the roots. One press of the trust row puts you back where you
+were.
+
 Three signals the usual repo widget does not have:
 
 - **Unpushed commits.** Not "ahead of upstream", but commits reachable from HEAD
@@ -272,8 +307,8 @@ marking notifications read, nothing written to a remote or to your history, and
 nothing written outside its own directory: it installs no instructions for your
 coding agents and touches no configuration but its own.
 
-The only things it writes are its own: the account store, the settings, and the
-watches you or an agent arm. An alert observes and rings. Acting on the reason
+The only things it writes are its own: the account store, the settings, the
+trust list you edit, and the watches you or an agent arm. An alert observes and rings. Acting on the reason
 stays your job, which is also what keeps the wake-up free of values.
 
 ## Licence

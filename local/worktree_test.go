@@ -56,6 +56,7 @@ func newWorktreeFixture(t *testing.T) worktreeFixture {
 		git(t, wt, "commit", "--quiet", "-m", "local only work")
 	}
 	write(t, filepath.Join(f.main, "README.md"), "edited\n")
+	trustForTest(t, f.main, f.wtA, f.wtB)
 	return f
 }
 

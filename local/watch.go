@@ -14,6 +14,8 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"golang.org/x/sync/errgroup"
+
+	"github.com/karamble/omarchy-omagihu/trust"
 )
 
 const (
@@ -63,6 +65,45 @@ type Watcher struct {
 	// resumed carries a single nudge so waking re-inspects at once instead of
 	// waiting out the refresh timer with a stale or empty view.
 	resumed chan struct{}
+
+	// trustFile is the trust list, read again on every pass and watched, so
+	// a checkout the user trusts from the panel is inspected within a
+	// moment. Empty means the set is left as it stands, which is what tests
+	// use. trustErr is why the last read failed; under mu.
+	trustFile string
+	trustErr  string
+}
+
+// SetTrustFile names the trust list. It must be called before Run.
+func (w *Watcher) SetTrustFile(path string) { w.trustFile = path }
+
+// reloadTrust reads the trust list into the gate runGit consults. A list that
+// cannot be read trusts nothing, and the reason is published with the
+// snapshot rather than left in a log.
+func (w *Watcher) reloadTrust() {
+	if w.trustFile == "" {
+		return
+	}
+	list, err := trust.Load(w.trustFile)
+	msg := ""
+	if err != nil {
+		SetTrusted(nil)
+		msg = err.Error()
+	} else {
+		SetTrusted(list.Repos)
+	}
+	w.mu.Lock()
+	changed := w.trustErr != msg
+	w.trustErr = msg
+	w.mu.Unlock()
+	if changed && msg != "" {
+		w.logger.Warn("trust list unreadable: no checkout is trusted", "err", err)
+	}
+}
+
+// isTrustEvent reports a write to the trust list itself.
+func (w *Watcher) isTrustEvent(name string) bool {
+	return w.trustFile != "" && filepath.Clean(name) == filepath.Clean(w.trustFile)
 }
 
 // config is the settings as they stand right now.
@@ -146,6 +187,15 @@ func (w *Watcher) Run(ctx context.Context) error {
 	}
 	defer fsw.Close()
 
+	// The trust list's directory, so trusting or untrusting a checkout takes
+	// effect now rather than on the next sweep. Every other file in it is
+	// ignored.
+	if w.trustFile != "" {
+		if err := fsw.Add(filepath.Dir(w.trustFile)); err != nil {
+			w.logger.Debug("cannot watch the trust list", "path", w.trustFile, "err", err)
+		}
+	}
+
 	paths := w.rescan(ctx, fsw, nil)
 	w.logger.Info("watching repositories", "count", len(paths), "roots", w.config().Roots)
 
@@ -157,6 +207,9 @@ func (w *Watcher) Run(ctx context.Context) error {
 	// Coalesce bursts: a single git command touches several files under .git.
 	pending := make(map[string]struct{})
 	var debounceC <-chan time.Time
+	// trustChanged asks the next debounce for every checkout, since a change
+	// to the list can move any of them in or out of inspection.
+	trustChanged := false
 
 	for {
 		select {
@@ -166,6 +219,11 @@ func (w *Watcher) Run(ctx context.Context) error {
 		case event, ok := <-fsw.Events:
 			if !ok {
 				return nil
+			}
+			if w.isTrustEvent(event.Name) {
+				trustChanged = true
+				debounceC = time.After(debounce)
+				continue
 			}
 			w.adoptRefDir(fsw, event)
 			for _, repo := range w.reposFor(event.Name) {
@@ -181,6 +239,12 @@ func (w *Watcher) Run(ctx context.Context) error {
 
 		case <-debounceC:
 			debounceC = nil
+			if trustChanged {
+				trustChanged = false
+				clear(pending)
+				w.inspectAll(ctx, paths)
+				continue
+			}
 			changed := make([]string, 0, len(pending))
 			for p := range pending {
 				changed = append(changed, p)
@@ -419,6 +483,7 @@ func (w *Watcher) inspectAll(ctx context.Context, paths []string) {
 	if w.paused.Load() {
 		return
 	}
+	w.reloadTrust()
 	if len(paths) == 0 {
 		w.publish()
 		return
@@ -436,10 +501,30 @@ func (w *Watcher) inspectAll(ctx context.Context, paths []string) {
 	_ = g.Wait()
 	listed := w.groupWorktrees(ctx, results)
 
+	// A repository none of whose inspected checkouts is trusted any more
+	// keeps no registrations git reported while it was: they came from git.
+	untrustedGroups := make(map[string]bool)
+	for _, r := range results {
+		if r.Group == "" {
+			continue
+		}
+		if _, seen := untrustedGroups[r.Group]; !seen {
+			untrustedGroups[r.Group] = true
+		}
+		if r.Trusted {
+			untrustedGroups[r.Group] = false
+		}
+	}
+
 	w.mu.Lock()
 	for _, r := range results {
 		if r.Path != "" {
 			w.repos[r.Path] = r
+		}
+	}
+	for path, r := range w.prunable {
+		if untrustedGroups[r.Group] {
+			delete(w.prunable, path)
 		}
 	}
 	for group, entries := range listed {
@@ -463,7 +548,9 @@ func (w *Watcher) inspectAll(ctx context.Context, paths []string) {
 func (w *Watcher) groupWorktrees(ctx context.Context, results []Repo) map[string][]Repo {
 	members := make(map[string][]int)
 	for i, r := range results {
-		if r.Group != "" && r.Error == "" {
+		// Listing worktrees is a git run, so only trusted checkouts are
+		// asked; an untrusted one keeps the group it read from disk.
+		if r.Trusted && r.Group != "" && r.Error == "" {
 			members[r.Group] = append(members[r.Group], i)
 		}
 	}
@@ -480,9 +567,11 @@ func (w *Watcher) groupWorktrees(ctx context.Context, results []Repo) map[string
 		listed[group] = nil
 		for _, t := range trees {
 			if t.Prunable != "" {
+				// A registration git reported from a trusted checkout. It has
+				// no directory of its own to trust or to run anything in.
 				listed[group] = append(listed[group], Repo{
 					Path: t.Path, Name: filepath.Base(t.Path), Branch: t.Branch,
-					Group: group, Prunable: t.Prunable, ObservedAt: time.Now(),
+					Trusted: true, Group: group, Prunable: t.Prunable, ObservedAt: time.Now(),
 				})
 				continue
 			}
@@ -519,9 +608,10 @@ func (w *Watcher) forget(path string) {
 func (w *Watcher) publish() {
 	w.mu.Lock()
 	snap := &Snapshot{
-		TakenAt: time.Now(),
-		Roots:   slices.Clone(w.config().Roots),
-		Repos:   make([]Repo, 0, len(w.repos)),
+		TakenAt:    time.Now(),
+		Roots:      slices.Clone(w.config().Roots),
+		Repos:      make([]Repo, 0, len(w.repos)),
+		TrustError: w.trustErr,
 	}
 	for _, r := range w.repos {
 		snap.Repos = append(snap.Repos, r)
