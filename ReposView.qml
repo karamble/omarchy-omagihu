@@ -669,8 +669,10 @@ Column {
         wrapMode: Text.WordWrap
         text: {
           var n = view.untrustedCount
+          var repos = view.countFor("untrusted")
           var said = n === 1 ? "1 checkout is listed but not inspected. "
-                             : n + " checkouts are listed but not inspected. "
+                   : n === repos ? n + " checkouts are listed but not inspected. "
+                   : n + " checkouts in " + repos + " repositories are listed but not inspected. "
           var why = "Git runs only in checkouts on the trust list, because a repository's "
                   + "own settings can name programs for git to run."
           if (view.trustError !== "")
@@ -684,9 +686,15 @@ Column {
 
       Button {
         visible: view.trustRow
-        text: view.filter === "untrusted"
-              ? "Trust all " + view.untrustedCount + " listed"
-              : "Show untrusted (" + view.untrustedCount + ")"
+        // Counted in checkouts, as the sentence beside it is. The chips count
+        // repositories, and a repository with linked worktrees is one chip
+        // entry but several checkouts, so a bare "listed" would read as the
+        // rows on screen and disagree with them.
+        text: view.untrustedCount === 1
+              ? (view.filter === "untrusted" ? "Trust this checkout" : "Show the untrusted checkout")
+              : (view.filter === "untrusted"
+                 ? "Trust all " + view.untrustedCount + " checkouts"
+                 : "Show the " + view.untrustedCount + " untrusted checkouts")
         hasCursor: view.trustRow && view.owner.cursor === 1
         bordered: true
         foreground: view.foreground
