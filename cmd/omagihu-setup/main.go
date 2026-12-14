@@ -527,7 +527,7 @@ func printMCP(opts options) error {
 	}
 	entry := map[string]any{
 		"type": "http",
-		"url":  "http://" + opts.addr,
+		"url":  "http://" + opts.addr + "/mcp",
 		"headers": map[string]string{
 			"Authorization": "Bearer " + store.APIToken,
 		},
