@@ -19,6 +19,7 @@ import (
 
 	"github.com/karamble/omarchy-omagihu/accounts"
 	"github.com/karamble/omarchy-omagihu/api"
+	"github.com/karamble/omarchy-omagihu/peer"
 )
 
 // version is overridden at build time with -ldflags "-X main.version=...".
@@ -301,6 +302,10 @@ func parseFlags(args []string) (config, addr string, demo bool, positional []str
 	return config, addr, demo, positional, nil
 }
 
+// daemonClient carries the bearer token to the daemon, and only to a loopback
+// listener the kernel says belongs to the user running this command.
+var daemonClient = peer.Client(30 * time.Second)
+
 // fetch calls the daemon with the shared bearer token.
 func fetch(config, addr, path string) ([]byte, error) {
 	store, err := accounts.Load(config)
@@ -317,8 +322,11 @@ func fetch(config, addr, path string) ([]byte, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+store.APIToken)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := daemonClient.Do(req)
 	if err != nil {
+		if peer.Refused(err) {
+			return nil, fmt.Errorf("not talking to %s: %w", addr, peer.Reason(err))
+		}
 		return nil, fmt.Errorf("the omagihu daemon is not answering on %s: %w", addr, err)
 	}
 	defer resp.Body.Close()
@@ -380,8 +388,11 @@ func send(config, addr, method, path, payload string) ([]byte, error) {
 	req.Header.Set("Authorization", "Bearer "+store.APIToken)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := daemonClient.Do(req)
 	if err != nil {
+		if peer.Refused(err) {
+			return nil, fmt.Errorf("not talking to %s: %w", addr, peer.Reason(err))
+		}
 		return nil, fmt.Errorf("the omagihu daemon is not answering on %s: %w", addr, err)
 	}
 	defer resp.Body.Close()

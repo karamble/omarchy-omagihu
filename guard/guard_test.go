@@ -317,10 +317,12 @@ var outbound = map[string][]string{
 
 // outboundFiles are the only files that may use them: the forge client, the
 // CLI's client for the loopback daemon, the setup tool's client for the same
-// daemon, and the setup tool's one call to the forge that checks a pasted
-// token.
+// daemon, the dialer under both, which sends nothing until the kernel
+// confirms the listener is the user's own, and the setup tool's one call to
+// the forge that checks a pasted token.
 var outboundFiles = []string{
 	"forge/github.go",
+	"peer/http.go",
 	"cmd/omagihu/main.go",
 	"cmd/omagihu-setup/alerts.go",
 	"cmd/omagihu-setup/main.go",

@@ -116,6 +116,16 @@ fine-grained token and a GitHub App, and equally anything that strips the
 header in between. Give a fine-grained token read access to **Members** at the
 organisation level if you want its repositories counted as yours.
 
+## The daemon and its token
+
+The panel and the `omagihu` commands reach the daemon over plain http on
+loopback, with the token from `accounts.json`. Before the token is sent, the
+helper looks up the listening end of that very connection in the kernel's
+socket table (`/proc/net/tcp`) and sends nothing unless it belongs to you. A
+program holding the port while the daemon is down or restarting gets a closed
+connection, not the token. The daemon refuses to listen anywhere but loopback,
+and the helper refuses to connect anywhere else.
+
 ## The off switch
 
 Settings carries the polling rhythm as chips: **1m, 5m, 15m, 60m and Off**.

@@ -22,6 +22,7 @@ import (
 	"github.com/karamble/omarchy-omagihu/forge"
 	"github.com/karamble/omarchy-omagihu/local"
 	"github.com/karamble/omarchy-omagihu/notify"
+	"github.com/karamble/omarchy-omagihu/peer"
 	"github.com/karamble/omarchy-omagihu/poll"
 	filestore "github.com/karamble/omarchy-omagihu/store"
 )
@@ -54,6 +55,11 @@ func run(ctx context.Context) error {
 	if *showVer {
 		fmt.Println("omagihud", version)
 		return nil
+	}
+	// Plain http with a bearer token is only sound on this machine, so an
+	// address off it is refused rather than served.
+	if err := peer.RequireLoopback(*addr); err != nil {
+		return fmt.Errorf("refusing to listen: %w", err)
 	}
 
 	level, err := parseLevel(*logLevel)

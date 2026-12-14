@@ -15,6 +15,7 @@ import (
 
 	"github.com/karamble/omarchy-omagihu/accounts"
 	"github.com/karamble/omarchy-omagihu/alerts"
+	"github.com/karamble/omarchy-omagihu/peer"
 )
 
 // alertFlags are the terms of a watch, as typed. Which of them were actually
@@ -354,6 +355,10 @@ func apiGet(opts options, path string) ([]byte, error) {
 	return apiSend(opts, http.MethodGet, path, nil)
 }
 
+// daemonClient carries the bearer token to the daemon, and only to a loopback
+// listener the kernel says belongs to the user running this command.
+var daemonClient = peer.Client(30 * time.Second)
+
 // apiSend is the one authenticated call every alert verb goes through. The
 // token comes from the 0600 store, so the daemon and the command line share one
 // secret and no other process sees it.
@@ -384,8 +389,11 @@ func apiSend(opts options, method, path string, payload any) ([]byte, error) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := daemonClient.Do(req)
 	if err != nil {
+		if peer.Refused(err) {
+			return nil, fmt.Errorf("not talking to %s: %w", opts.addr, peer.Reason(err))
+		}
 		return nil, fmt.Errorf("the omagihu daemon is not answering on %s: %w", opts.addr, err)
 	}
 	defer resp.Body.Close()
