@@ -385,8 +385,8 @@ func wantAwake(t *testing.T, payload map[string]any) {
 	}
 }
 
-// fakeHerdr puts a herdr on PATH that answers with a fixed agent list, so the
-// tool's populated path runs without a real multiplexer.
+// fakeHerdr points alerts at a herdr that answers with a fixed agent list, so
+// the agent tool reads something without touching a real one.
 func fakeHerdr(t *testing.T, reply string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -394,15 +394,21 @@ func fakeHerdr(t *testing.T, reply string) {
 	if err := os.WriteFile(filepath.Join(dir, "herdr"), []byte(script), 0o755); err != nil {
 		t.Fatalf("write the fake herdr: %v", err)
 	}
-	// Prepended, not replacing: the script needs the usual tools, and a real
-	// herdr on this machine must not win.
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	useHerdr(t, filepath.Join(dir, "herdr"))
 }
 
-// noHerdr empties PATH, which is a machine with no herdr installed.
+// noHerdr points alerts at a herdr that is not there, which is a machine with
+// no herdr installed.
 func noHerdr(t *testing.T) {
 	t.Helper()
-	t.Setenv("PATH", t.TempDir())
+	useHerdr(t, filepath.Join(t.TempDir(), "herdr"))
+}
+
+func useHerdr(t *testing.T, path string) {
+	t.Helper()
+	was := alerts.Herdr
+	alerts.Herdr = path
+	t.Cleanup(func() { alerts.Herdr = was })
 }
 
 // toolCall is one tool with an argument set it accepts.

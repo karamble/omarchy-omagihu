@@ -26,6 +26,10 @@ import (
 	"github.com/karamble/omarchy-omagihu/trust"
 )
 
+// ghCLI is the GitHub CLI, named absolutely so a directory early on PATH
+// cannot stand in for the program handed a token request.
+const ghCLI = "/usr/bin/gh"
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "omagihu-setup:", err)
@@ -551,7 +555,7 @@ func printMCP(opts options) error {
 // ghToken lifts the active token out of the gh CLI so the common case needs no
 // manual PAT creation.
 func ghToken(host string) (string, error) {
-	cmd := exec.Command("gh", "auth", "token", "--hostname", host)
+	cmd := exec.Command(ghCLI, "auth", "token", "--hostname", host)
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError

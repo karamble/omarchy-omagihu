@@ -19,6 +19,10 @@ import (
 	"github.com/karamble/omarchy-omagihu/poll"
 )
 
+// notifySend is named absolutely so a directory early on PATH cannot stand in
+// for it.
+const notifySend = "/usr/bin/notify-send"
+
 // checkEvery is how often the in-memory state is diffed. This costs no network
 // and no git, so it can be brisk: the polls themselves set the real pace.
 const checkEvery = 20 * time.Second
@@ -332,7 +336,7 @@ func desktopArgs(urgency, title, body string) []string {
 // sendDesktop hands one notification to the desktop. A missing notify-send is
 // reported once by the caller and never fatal.
 func sendDesktop(urgency, title, body string) error {
-	cmd := exec.Command("notify-send", desktopArgs(urgency, title, body)...)
+	cmd := exec.Command(notifySend, desktopArgs(urgency, title, body)...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("notify-send: %w", err)
 	}

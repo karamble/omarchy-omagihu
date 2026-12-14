@@ -5,10 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os/exec"
 	"strings"
 	"time"
 )
+
+// Herdr is the herdr binary, named absolutely so a directory early on PATH
+// cannot stand in for it. A variable so tests can point it at a stand-in.
+var Herdr = "/usr/bin/herdr"
 
 // Delivery targets that are not a herdr pane or agent name.
 const (
@@ -47,7 +52,7 @@ func Agents(ctx context.Context) ([]Agent, error) {
 	ctx, cancel := context.WithTimeout(ctx, herdrTimeout)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, "herdr", "agent", "list").Output()
+	out, err := exec.CommandContext(ctx, Herdr, "agent", "list").Output()
 	if err != nil {
 		return nil, fmt.Errorf("herdr agent list: %w", err)
 	}
@@ -161,7 +166,7 @@ func deliverHerdr(ctx context.Context, target, text string) error {
 
 	for {
 		attempt, cancel := context.WithTimeout(ctx, herdrTimeout)
-		cmd := exec.CommandContext(attempt, "herdr", "agent", "prompt", target, text)
+		cmd := exec.CommandContext(attempt, Herdr, "agent", "prompt", target, text)
 		out, err := cmd.CombinedOutput()
 		cancel()
 
@@ -208,7 +213,9 @@ func herdrErrorCode(out []byte) string {
 // structured answer, herdr crashing or not answering, keeps the budget,
 // since retrying is the only thing that can help there.
 func permanentHerdrFailure(err error, out []byte) bool {
-	if errors.Is(err, exec.ErrNotFound) {
+	// Named absolutely, a missing binary fails as a missing file rather than
+	// as a failed PATH lookup; either is the same answer.
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
 		return true
 	}
 	code := herdrErrorCode(out)

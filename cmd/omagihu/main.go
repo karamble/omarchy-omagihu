@@ -22,6 +22,13 @@ import (
 	"github.com/karamble/omarchy-omagihu/peer"
 )
 
+// The desktop programs the helper starts, named absolutely so a directory
+// early on PATH cannot stand in for them.
+const (
+	wlCopy  = "/usr/bin/wl-copy"
+	xdgOpen = "/usr/bin/xdg-open"
+)
+
 // version is overridden at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
@@ -451,7 +458,7 @@ func clip(config, addr, what string) error {
 		return fmt.Errorf("clip takes token or entry, got %q", what)
 	}
 
-	cmd := exec.Command("wl-copy")
+	cmd := exec.Command(wlCopy)
 	cmd.Stdin = strings.NewReader(payload)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("wl-copy: %w", err)
@@ -466,7 +473,7 @@ func openURL(url string) error {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
 		return fmt.Errorf("refusing to open %q: only http and https urls", url)
 	}
-	if err := exec.Command("xdg-open", url).Start(); err != nil {
+	if err := exec.Command(xdgOpen, url).Start(); err != nil {
 		return fmt.Errorf("opening %s: %w", url, err)
 	}
 	return nil

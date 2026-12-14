@@ -336,9 +336,11 @@ func TestEveryBodyReadingRouteRefusesMalformedJSON(t *testing.T) {
 // TestGetRoutesServeTheDocumentsThePanelReads pins the top-level shape of
 // every read route, which is the contract the QML side parses.
 func TestGetRoutesServeTheDocumentsThePanelReads(t *testing.T) {
-	// No herdr on the path, so /api/agents takes its "nobody to wake" branch
-	// rather than whatever is running on the machine under test.
-	t.Setenv("PATH", t.TempDir())
+	// No herdr at all, so /api/agents takes its "nobody to wake" branch rather
+	// than whatever is running on the machine under test.
+	was := alerts.Herdr
+	alerts.Herdr = filepath.Join(t.TempDir(), "herdr")
+	t.Cleanup(func() { alerts.Herdr = was })
 	w := wire(t)
 
 	for _, tc := range []struct {

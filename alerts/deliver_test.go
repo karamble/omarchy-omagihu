@@ -109,7 +109,7 @@ func TestHerdrDeliveryStopsWhenCancelled(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho blocked >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	useHerdr(t, filepath.Join(dir, "herdr"))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -145,7 +145,7 @@ func TestUnreachableAgentStillFallsBackToTheDesktop(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho blocked >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	useHerdr(t, filepath.Join(dir, "herdr"))
 
 	notified := 0
 	deliver := NewDeliverer(context.Background(), func(urgency, title, body string) error {
@@ -176,7 +176,7 @@ func fakeHerdr(t *testing.T, reply string, code int) func() int {
 	if err := os.WriteFile(filepath.Join(dir, "herdr"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	useHerdr(t, filepath.Join(dir, "herdr"))
 	return func() int {
 		raw, err := os.ReadFile(counter)
 		if err != nil {
@@ -190,7 +190,7 @@ func fakeHerdr(t *testing.T, reply string, code int) func() int {
 // that is not there is answered without a single retry, so the test would
 // take a minute if the loop still waited.
 func TestMissingHerdrFallsBackAtOnce(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+	useHerdr(t, filepath.Join(t.TempDir(), "herdr"))
 	notified := 0
 	deliver := NewDeliverer(context.Background(), func(urgency, title, body string) error {
 		notified++
@@ -265,4 +265,13 @@ func TestUnstructuredFailureKeepsTheBudget(t *testing.T) {
 	if n := calls(); n < 3 {
 		t.Fatalf("herdr was asked %d times after an unstructured failure, want the budget spent", n)
 	}
+}
+
+// useHerdr points the package at a stand-in herdr for one test. A path with
+// nothing behind it is a machine with no herdr installed.
+func useHerdr(t *testing.T, path string) {
+	t.Helper()
+	was := Herdr
+	Herdr = path
+	t.Cleanup(func() { Herdr = was })
 }
