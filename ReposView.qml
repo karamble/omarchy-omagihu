@@ -39,6 +39,34 @@ Column {
     return !!r.remotes && Object.keys(r.remotes).length > 0
   }
 
+  // A checkout nobody has trusted is listed, but git has not been run in it,
+  // so it has no branch, remotes or counts to show. A stale registration has
+  // no directory to trust and never counts.
+  function isUntrusted(r) {
+    return r.trusted !== true && !r.prunable
+  }
+
+  readonly property var untrusted: {
+    var out = []
+    for (var i = 0; i < view.allRepos.length; i++) {
+      if (view.isUntrusted(view.allRepos[i])) out.push(view.allRepos[i].path)
+    }
+    return out
+  }
+  readonly property int untrustedCount: view.untrusted.length
+  // Why the trust list could not be read, from the daemon, or why the last
+  // trust command failed, from the helper.
+  readonly property string trustError: {
+    var daemon = view.snap && view.snap.trustError ? String(view.snap.trustError) : ""
+    return daemon !== "" ? daemon : String(view.owner.trustError || "")
+  }
+  // The trust row sits between the chips and the list while there is
+  // something untrusted to act on, and takes a keyboard row of its own.
+  readonly property bool trustRow: view.untrustedCount > 0
+  readonly property int listBase: view.trustRow ? 2 : 1
+
+  onUntrustedCountChanged: if (view.untrustedCount === 0 && view.filter === "untrusted") view.filter = "risk"
+
   function isLocalOnly(r) {
     return view.localOnly.indexOf(r.path) >= 0
   }
@@ -46,7 +74,7 @@ Column {
   // A checkout with no remote has nothing to open, so its action slot is
   // free to say "this one is fine" and to take it back.
   function canMark(e) {
-    return e.kind !== "header" && !e.repo.prunable && !view.hasRemote(e.repo)
+    return e.kind !== "header" && !e.repo.prunable && !view.isUntrusted(e.repo) && !view.hasRemote(e.repo)
   }
 
   // Facts keyed by checkout, so a row can wear the same badge the dashboard
@@ -84,6 +112,7 @@ Column {
   // and the bar can never disagree.
   function matches(r, key) {
     if (key === "all") return true
+    if (key === "untrusted") return view.isUntrusted(r)
     if (key === "dirty") return r.dirty === true
     if (key === "interrupted") return view.isInterrupted(r)
     return r.atRisk === true
@@ -102,7 +131,7 @@ Column {
       var g = byKey[key]
       if (!g) {
         g = { key: key, name: r.name, remotes: r.remotes, members: [],
-              checkouts: 0, risky: 0, stale: 0, followed: r.followed === true,
+              checkouts: 0, risky: 0, stale: 0, untrusted: 0, followed: r.followed === true,
               unpushed: 0, changed: 0, operation: "", dirty: false, atRisk: false }
         byKey[key] = g
         out.push(g)
@@ -110,6 +139,7 @@ Column {
       g.members.push(r)
       if (r.prunable) { g.stale++; continue }
       g.checkouts++
+      if (view.isUntrusted(r)) g.untrusted++
       if (r.atRisk === true) { g.risky++; g.atRisk = true }
       if (r.dirty === true) g.dirty = true
       g.unpushed += (r.unpushed || 0)
@@ -178,6 +208,7 @@ Column {
   function rowBadges(e) {
     if (e.kind === "header") return view.groupBadges(e.group)
     if (e.repo.prunable) return [{ text: "STALE", tone: view.quiet }]
+    if (view.isUntrusted(e.repo)) return [{ text: "UNTRUSTED", tone: Commons.Color.accent }]
     return view.repoBadges(e.repo)
   }
 
@@ -186,6 +217,7 @@ Column {
   // registration has no directory and gets none.
   function hasTrailing(e) {
     if (e.kind === "header" || view.canMark(e)) return true
+    if (view.isUntrusted(e.repo)) return true
     return !e.repo.prunable && view.remoteUrl(e.repo) !== ""
   }
 
@@ -321,6 +353,18 @@ Column {
       return out
     }
 
+    // Nothing git would say is known about an untrusted checkout, so its card
+    // holds where it is and why it is not inspected.
+    if (view.isUntrusted(r)) {
+      out.push({ key: "repository", title: "REPOSITORY", icon: view.owner.iconGit, rows: [
+        { label: "path", value: r.path, tone: body },
+        { label: "git dir", value: r.group || "unknown", tone: body },
+        { label: "trust", value: "not on the trust list, so git is not run here", tone: Commons.Color.accent },
+        { label: "why", value: "a repository's own settings can name programs for git to run, and a checkout copied in with its .git directory brings them along", tone: quiet }
+      ] })
+      return out
+    }
+
     var attention = []
     var drift = view.factsByPath[r.path] || []
     var worst = quiet
@@ -439,6 +483,7 @@ Column {
       out.push({ text: g.unpushed + " UNPUSHED", tone: Commons.Color.accent, loud: g.unpushed > 20 })
     if (g.changed > 0) out.push({ text: g.changed + " CHANGED", tone: view.quietTone })
     if (g.stale > 0) out.push({ text: g.stale + " STALE", tone: view.quiet })
+    if (g.untrusted > 0) out.push({ text: g.untrusted + " UNTRUSTED", tone: Commons.Color.accent })
     if (out.length === 0) out.push({ text: "CLEAN", tone: view.owner.toneOk })
     if (g.followed) out.push({ text: "FOLLOWED", tone: view.quiet })
     return out
@@ -498,21 +543,40 @@ Column {
   // which expands the repository into its checkouts as rows right after it
   // so everything below shifts; a remote-less checkout's mark; or opening
   // the remote.
-  readonly property var filters: [
-    { key: "risk", label: "At risk", urgent: false },
-    { key: "dirty", label: "Dirty", urgent: false },
-    { key: "interrupted", label: "Stuck", urgent: true },
-    { key: "all", label: "All", urgent: false }
-  ]
+  //
+  // While any checkout is untrusted, row one is the trust row: its one action
+  // first shows the untrusted checkouts, and with them on screen trusts every
+  // one of them. The list starts at listBase.
+  readonly property var filters: {
+    var out = [
+      { key: "risk", label: "At risk", urgent: false },
+      { key: "dirty", label: "Dirty", urgent: false },
+      { key: "interrupted", label: "Stuck", urgent: true },
+      { key: "all", label: "All", urgent: false }
+    ]
+    if (view.untrustedCount > 0) out.push({ key: "untrusted", label: "Untrusted", urgent: false })
+    return out
+  }
 
-  readonly property int rowCount: 1 + view.rows.length
+  readonly property int rowCount: view.listBase + view.rows.length
   readonly property bool formFocused: false
+
+  // The trust row's action. Trusting every listed checkout happens only with
+  // that list on screen, so the first press shows it.
+  function trustRowAction() {
+    if (view.filter !== "untrusted") {
+      view.filter = "untrusted"
+      return
+    }
+    view.owner.trustCheckouts(view.untrusted)
+  }
 
   // Actions on a row: the row itself discloses; the trailing action, when
   // there is one, is the row's one contextual verb.
   function actionCount(row) {
     if (row === 0) return view.filters.length
-    var e = view.rows[row - 1]
+    if (view.trustRow && row === 1) return 1
+    var e = view.rows[row - view.listBase]
     if (!e) return 1
     return 1 + (view.hasTrailing(e) ? 1 : 0)
   }
@@ -522,7 +586,11 @@ Column {
       view.filter = String(view.filters[action].key)
       return
     }
-    var e = view.rows[row - 1]
+    if (view.trustRow && row === 1) {
+      view.trustRowAction()
+      return
+    }
+    var e = view.rows[row - view.listBase]
     if (!e) return
     if (action === 0) {
       view.disclose(e)
@@ -530,6 +598,10 @@ Column {
     }
     if (e.kind === "header") {
       view.toggle(e.group.key)
+      return
+    }
+    if (view.isUntrusted(e.repo)) {
+      view.owner.trustCheckouts([e.repo.path])
       return
     }
     if (view.canMark(e)) {
@@ -569,6 +641,65 @@ Column {
     }
   }
 
+  // ---------- trust row. Shown while a checkout is untrusted, or while the
+  // trust list cannot be read and so nothing is trusted. ----------
+  Rectangle {
+    id: trustCard
+    width: parent.width
+    visible: view.trustRow || view.trustError !== ""
+    implicitHeight: trustBody.implicitHeight + Style.space(16)
+    radius: Style.cornerRadius > 0 ? Style.space(6) : 0
+    readonly property color tone: view.trustError !== "" ? Commons.Color.urgent : Commons.Color.accent
+    color: Qt.rgba(trustCard.tone.r, trustCard.tone.g, trustCard.tone.b, 0.10)
+    border.width: 1
+    border.color: Qt.rgba(trustCard.tone.r, trustCard.tone.g, trustCard.tone.b, 0.35)
+
+    RowLayout {
+      id: trustBody
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.leftMargin: Style.space(12)
+      anchors.rightMargin: Style.space(8)
+      spacing: Style.space(10)
+
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        text: {
+          var n = view.untrustedCount
+          var said = n === 1 ? "1 checkout is listed but not inspected. "
+                             : n + " checkouts are listed but not inspected. "
+          var why = "Git runs only in checkouts on the trust list, because a repository's "
+                  + "own settings can name programs for git to run."
+          if (view.trustError !== "")
+            return "The trust list cannot be read, so no checkout is trusted: " + view.trustError
+          return said + why
+        }
+        color: view.body
+        font.family: view.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+
+      Button {
+        visible: view.trustRow
+        text: view.filter === "untrusted"
+              ? "Trust all " + view.untrustedCount + " listed"
+              : "Show untrusted (" + view.untrustedCount + ")"
+        hasCursor: view.trustRow && view.owner.cursor === 1
+        bordered: true
+        foreground: view.foreground
+        accent: Commons.Color.accent
+        fontFamily: view.fontFamily
+        fontSize: Style.font.caption
+        horizontalPadding: Style.space(8)
+        verticalPadding: Style.space(5)
+        onClicked: view.trustRowAction()
+      }
+    }
+  }
+
   // ---------- list. The card itself scrolls, so there is no inner viewport
   // competing for the wheel. ----------
   Column {
@@ -588,21 +719,27 @@ Column {
         readonly property bool header: entry.kind === "header"
         readonly property bool child: entry.kind === "child"
         readonly property bool stale: child && !!repo.prunable
+        readonly property bool untrustedRow: !header && view.isUntrusted(repo)
         readonly property color quiet: view.quiet
 
         // Checkouts sit in from the header that owns them.
         x: child ? Style.space(18) : 0
         width: repoColumn.width - x
-        hasCursor: view.owner.cursor === index + 1
+        hasCursor: view.owner.cursor === index + view.listBase
         actionIndex: view.owner.actionIndex
-        icon: stale ? view.owner.iconCross : view.rowIcon(header ? group : repo)
-        tone: stale ? quiet : view.rowTone(header ? group : repo)
+        icon: stale ? view.owner.iconCross
+              : untrustedRow ? view.owner.iconLock
+              : view.rowIcon(header ? group : repo)
+        tone: stale || untrustedRow ? quiet : view.rowTone(header ? group : repo)
         urgent: header ? group.atRisk : repo.atRisk === true
         fontFamily: view.fontFamily
-        title: header ? group.name : repo.name + "  [" + (repo.branch || "?") + "]"
+        title: header ? group.name
+               : untrustedRow ? repo.name
+               : repo.name + "  [" + (repo.branch || "?") + "]"
         subtitle: {
           if (header) return group.risky + " of " + group.checkouts + " checkouts need attention"
           if (stale) return "stale registration, " + repo.prunable + " · git worktree prune clears it"
+          if (untrustedRow) return "untrusted, not inspected · " + repo.path
           var bits = []
           if (repo.upstream) bits.push(repo.upstream)
           else bits.push("no upstream")
@@ -617,9 +754,11 @@ Column {
         discloseOpenIcon: view.owner.iconCaretDown
         readonly property bool markable: view.canMark(entry)
         readonly property bool marked: markable && view.isLocalOnly(repo)
-        readonly property bool openable: !header && !markable && view.hasTrailing(entry)
+        readonly property bool trustable: untrustedRow
+        readonly property bool openable: !header && !markable && !trustable && view.hasTrailing(entry)
         actionIcon: {
           if (header) return view.isOpen(group) ? view.owner.iconChevronDown : view.owner.iconChevronRight
+          if (trustable) return view.owner.iconCheck
           if (markable) return marked ? view.owner.iconCross : view.owner.iconCheck
           if (openable) return view.owner.iconOpen
           return ""
@@ -627,13 +766,14 @@ Column {
         actionTone: Commons.Color.accent
         actionTooltip: {
           if (header) return view.isOpen(group) ? "Collapse" : "Show " + group.members.length + " checkouts"
+          if (trustable) return "Trust this checkout: git runs in it from then on"
           if (marked) return "Report the missing remote again"
           if (markable) return "No remote wanted: stop reporting it"
           if (openable) return "Open on GitHub"
           return ""
         }
-        onActivated: view.activateRow(index + 1, 0)
-        onActionTriggered: view.activateRow(index + 1, 1)
+        onActivated: view.activateRow(index + view.listBase, 0)
+        onActionTriggered: view.activateRow(index + view.listBase, 1)
 
         // The detail exists only while the row is disclosed: a collapsed
         // row costs nothing, however many rows there are.

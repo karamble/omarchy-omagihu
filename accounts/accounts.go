@@ -77,9 +77,9 @@ type Store struct {
 	// FetchMin is the background fetch cadence in minutes. Nil is the default.
 	FetchMin *int `json:"fetchMin,omitempty"`
 
-	// MCPEnabled exposes the Model Context Protocol endpoint. Nil reads as on:
-	// it sits behind the same bearer token as the rest of the API, so it adds
-	// no surface beyond what is already there.
+	// MCPEnabled exposes the Model Context Protocol endpoint. Nil reads as
+	// off: an endpoint nobody asked for should not be answering, so it is
+	// switched on from the panel's settings or with omagihu mcp on.
 	MCPEnabled *bool `json:"mcpEnabled,omitempty"`
 
 	// Roots are the directories searched for checkouts. A plain slice, because
@@ -234,7 +234,7 @@ func (s *Store) SetFetch(enabled bool, minutes int) {
 func (s *Store) MCPActive() bool {
 	s.lock().RLock()
 	defer s.lock().RUnlock()
-	return s.MCPEnabled == nil || *s.MCPEnabled
+	return s.MCPEnabled != nil && *s.MCPEnabled
 }
 
 // SetMCP records whether the MCP endpoint is served.

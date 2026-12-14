@@ -359,3 +359,20 @@ func TestHiddenSectionsRoundTrip(t *testing.T) {
 		t.Errorf("after show all the field should be nil so the key leaves the file, got %q", again.HiddenSections)
 	}
 }
+
+// TestMCPIsOffUntilSwitchedOn: a store that never set the switch serves no MCP
+// endpoint. An endpoint nobody asked for should not be answering.
+func TestMCPIsOffUntilSwitchedOn(t *testing.T) {
+	var s Store
+	if s.MCPActive() {
+		t.Fatal("MCPActive = true on a store that never set it, want off")
+	}
+	s.SetMCP(true)
+	if !s.MCPActive() {
+		t.Error("MCPActive = false after switching it on")
+	}
+	s.SetMCP(false)
+	if s.MCPActive() {
+		t.Error("MCPActive = true after switching it off")
+	}
+}

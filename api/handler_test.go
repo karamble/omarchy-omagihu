@@ -655,6 +655,16 @@ func TestRootsRouteNeedsSomewhereToLook(t *testing.T) {
 // at the next daemon restart.
 func TestMCPRouteWithdrawsTheEndpoint(t *testing.T) {
 	w := wire(t)
+	// A store that never set the switch serves no endpoint: nobody asked
+	// for one.
+	if rec := w.send(t, http.MethodPost, "/mcp", testToken, `{}`); rec.Code != http.StatusNotFound {
+		t.Errorf("/mcp answered %d before anyone switched it on, want 404", rec.Code)
+	}
+	if got := w.doc(t, http.MethodGet, "/api/health", "", http.StatusOK)["mcpEnabled"]; got != false {
+		t.Errorf("health mcpEnabled = %v on a fresh store, want false", got)
+	}
+
+	w.doc(t, http.MethodPost, "/api/mcp", `{"enabled":true}`, http.StatusOK)
 	if got := w.doc(t, http.MethodPost, "/api/mcp", `{"enabled":false}`, http.StatusOK); got["mcpEnabled"] != false {
 		t.Fatalf("mcp toggle answered %v", got)
 	}

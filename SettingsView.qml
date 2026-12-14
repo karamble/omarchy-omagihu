@@ -457,7 +457,8 @@ Column {
       hasCursor: view.owner.cursor === view.rowOf("mcp")
       label: "Answer Model Context Protocol requests"
       description: "Lets an agent read your inbox, pull requests and repository risk. "
-                 + "Served on the same loopback listener, behind the same bearer token."
+                 + "Off until switched on here. Served on the same loopback listener, "
+                 + "behind the same bearer token."
       checked: view.owner.mcpEnabled
       foreground: view.foreground
       accent: Commons.Color.accent

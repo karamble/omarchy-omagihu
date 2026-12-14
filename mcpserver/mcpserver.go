@@ -190,7 +190,9 @@ func register(s *mcp.Server, src Source) {
 		Description: "Every watched local checkout, one entry each: branch, unpushed commits, " +
 			"uncommitted changes, interrupted rebases or merges, stashes and distance from " +
 			"upstream. Worktrees of one repository share a group; atRisk and dirty carry " +
-			"the daemon's own classification.",
+			"the daemon's own classification. A checkout with trusted false has not been " +
+			"trusted by the user, so git is not run in it and only its path, name and group " +
+			"are known; its counts are zero because they were never read.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, reposOut, error) {
 		snap := src.Local.Snapshot()
 		return nil, reposOut{Status: src.status(), Count: len(snap.Repos), Repos: repoRows(snap.Repos)}, nil

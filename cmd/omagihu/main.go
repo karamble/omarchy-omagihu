@@ -57,6 +57,10 @@ usage: omagihu <command> [flags]
   fetch on|off [min]  background fetch of remote refs, and its cadence
   local-only <path> on|off  a checkout meant to have no remote: stop, or
                             resume, reporting the missing remote
+  trust <path>...    let git run in these checkouts, as omagihu lists them
+  trust-all          trust every checkout the daemon lists as untrusted
+  untrust <path>...  stop running git in these checkouts
+  trusted            the trusted checkouts
   section <key|all> show|hide  fold a dashboard section away, or bring it
                                back; "all show" brings every section back
   recycle      mint a new bearer token, locking out every current client
@@ -261,6 +265,8 @@ func run(args []string) error {
 		}
 		_, err = os.Stdout.Write(body)
 		return err
+	case "trust", "trust-all", "untrust", "trusted":
+		return trustVerb(cmd, config, addr, positional)
 	case "help", "-h", "--help":
 		fmt.Println(usage())
 		return nil

@@ -44,6 +44,7 @@ func newRepo(t *testing.T) string {
 	write(t, filepath.Join(dir, "README.md"), "hello\n")
 	git(t, dir, "add", "README.md")
 	git(t, dir, "commit", "--quiet", "-m", "initial commit")
+	trustForTest(t, dir)
 	return dir
 }
 
@@ -249,6 +250,7 @@ func TestInspectMeasuresTheDistanceToOriginsDefaultBranch(t *testing.T) {
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "clone")
 	git(t, parent, "clone", "--quiet", origin, dir)
+	trustForTest(t, dir)
 
 	// The base moves on after the clone.
 	write(t, filepath.Join(origin, "one.txt"), "one\n")
@@ -304,6 +306,7 @@ func newClone(t *testing.T) string {
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "clone")
 	git(t, parent, "clone", "--quiet", origin, dir)
+	trustForTest(t, dir)
 	return dir
 }
 
