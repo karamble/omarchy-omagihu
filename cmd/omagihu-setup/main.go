@@ -529,6 +529,12 @@ func printMCP(opts options) error {
 	fmt.Println("add to the mcpServers object in ~/.claude.json:")
 	fmt.Println()
 	fmt.Println("  " + string(raw))
+	// Off is the default, and an entry pointing at an endpoint that answers
+	// 404 looks like a broken registration rather than a switch.
+	if !store.MCPActive() {
+		fmt.Println()
+		fmt.Println("the endpoint is off and answers 404 until switched on, in Settings or with: omagihu mcp on")
+	}
 	return nil
 }
 

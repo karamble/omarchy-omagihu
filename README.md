@@ -163,8 +163,9 @@ Watching 73 repositories and two accounts for an hour barely moves the meter.
 ## Ask your agent instead
 
 Omagihu speaks [MCP](https://modelcontextprotocol.io), served by the same daemon
-on the same loopback listener, behind the same bearer token. Switch it on in
-Settings and print the entry:
+on the same loopback listener, behind the same bearer token. The endpoint is off
+until you switch it on in Settings, or with `bin/omagihu mcp on`; until then it
+answers 404. Then print the entry:
 
 ```bash
 bin/omagihu-setup mcp
