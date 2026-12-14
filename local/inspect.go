@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -241,9 +244,14 @@ func commonDir(repoPath string) (common string, main bool) {
 	if err != nil {
 		return "", false
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "commondir"))
-	if err != nil {
+	raw, err := readMetadata(filepath.Join(dir, "commondir"))
+	if errors.Is(err, fs.ErrNotExist) {
 		return realPath(dir), true
+	}
+	if err != nil {
+		// Present but not a small regular file: the checkout is listed on its
+		// own rather than grouped on something that could not be read safely.
+		return "", false
 	}
 	target := strings.TrimSpace(string(raw))
 	if !filepath.IsAbs(target) {
@@ -311,6 +319,47 @@ func parseWorktrees(out string) []worktree {
 	return list
 }
 
+// maxMetadata is the most read from a git pointer or commondir file. Both
+// hold one path; anything longer is not one.
+const maxMetadata = 4096
+
+var (
+	errNotRegular = errors.New("not a regular file")
+	errTooLarge   = errors.New("larger than a git pointer file")
+)
+
+// readMetadata reads one small git metadata file from a checkout nobody may
+// have vouched for. Discovery reads these before the user has trusted the
+// checkout, so the file is treated as hostile: a link is not followed, a pipe
+// or device does not block the open, only a regular file is read, and never
+// more than maxMetadata bytes, so a planted FIFO or a link to /dev/zero
+// cannot hang the daemon or fill its memory.
+func readMetadata(path string) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: %w", path, errNotRegular)
+	}
+	if info.Size() > maxMetadata {
+		return nil, fmt.Errorf("%s: %w", path, errTooLarge)
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, maxMetadata+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxMetadata {
+		return nil, fmt.Errorf("%s: %w", path, errTooLarge)
+	}
+	return raw, nil
+}
+
 // resolveGitDir returns the real .git directory, following the "gitdir:"
 // pointer file used by worktrees and submodules.
 func resolveGitDir(repoPath string) (string, error) {
@@ -322,7 +371,7 @@ func resolveGitDir(repoPath string) (string, error) {
 	if info.IsDir() {
 		return p, nil
 	}
-	raw, err := os.ReadFile(p)
+	raw, err := readMetadata(p)
 	if err != nil {
 		return "", err
 	}
