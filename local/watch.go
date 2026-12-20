@@ -771,21 +771,29 @@ func (w *Watcher) groupWorktrees(ctx context.Context, results []Repo) map[string
 	return listed
 }
 
-// forget drops a checkout that discovery no longer finds, and the prunable
-// registrations of its repository once no member is left to list them.
+// forget drops a checkout that discovery no longer finds, and every prunable
+// registration whose repository has no checkout left to list it.
+//
+// That is asked of the registrations, not of the forgotten checkout's group.
+// A repository deleted from disk fires events, its checkouts are read once
+// more and fail, and a failed read cannot name the group any more, because
+// the git directory it came from is gone. Matching on the forgotten row's
+// group then matched nothing, and the stale registration outlived its
+// repository until the daemon restarted (#37).
 func (w *Watcher) forget(path string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	group := w.repos[path].Group
 	delete(w.repos, path)
 	delete(w.fullAt, path)
+
+	listed := make(map[string]bool, len(w.repos))
 	for _, r := range w.repos {
-		if r.Group == group {
-			return
+		if r.Group != "" {
+			listed[r.Group] = true
 		}
 	}
 	for p, r := range w.prunable {
-		if r.Group == group {
+		if !listed[r.Group] {
 			delete(w.prunable, p)
 		}
 	}

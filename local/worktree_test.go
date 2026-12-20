@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fsnotify/fsnotify"
 )
 
 // resetGitRuns clears the invocation counter so a test measures only itself.
@@ -179,6 +181,54 @@ func TestPrunableWorktreeIsReported(t *testing.T) {
 		if r.Prunable != "" {
 			t.Errorf("%s still reported after git worktree prune", r.Path)
 		}
+	}
+}
+
+// TestDeletedRepositoryTakesItsStaleRegistrationWithIt is #37. A repository
+// with a linked worktree and a prunable registration is deleted from disk in
+// one go. The events that follow make the watcher read its checkouts once
+// more, and those reads fail without a group, since the git directory is
+// gone; the rescan after them must still leave nothing behind. The second
+// case is the same deletion seen by the rescan alone, which always worked.
+func TestDeletedRepositoryTakesItsStaleRegistrationWithIt(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		readsFirst bool
+	}{
+		{"events read the checkouts first", true},
+		{"rescan alone", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newWorktreeFixture(t)
+			if err := os.RemoveAll(f.wtB); err != nil {
+				t.Fatal(err)
+			}
+			fsw, err := fsnotify.NewWatcher()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { fsw.Close() })
+			w := testWatcher(f.root)
+			paths := w.rescan(t.Context(), fsw, nil, true)
+			if len(w.Snapshot().Repos) != 3 {
+				t.Fatalf("before deleting: %d rows, want two checkouts and the stale registration",
+					len(w.Snapshot().Repos))
+			}
+
+			for _, p := range []string{f.main, f.wtA} {
+				if err := os.RemoveAll(p); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.readsFirst {
+				w.inspectAll(t.Context(), []string{f.main, f.wtA})
+			}
+			w.rescan(t.Context(), fsw, paths, true)
+
+			for _, r := range w.Snapshot().Repos {
+				t.Errorf("%s outlived its deleted repository (prunable %q, group %q)", r.Name, r.Prunable, r.Group)
+			}
+		})
 	}
 }
 
