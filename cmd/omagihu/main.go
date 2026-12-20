@@ -52,7 +52,7 @@ usage: omagihu <command> [flags]
   health       daemon status
   sleep        stop all polling: nothing leaves this machine
   wake         resume polling
-  every <min>  set the polling rhythm in minutes and resume
+  every <min>  set the rhythm in minutes for GitHub and the local sweep, and resume
   refresh      poll now, instead of waiting out the current interval
   alerts       list armed watches
   catalogue    what can be watched

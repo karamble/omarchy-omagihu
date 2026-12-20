@@ -209,14 +209,19 @@ Column {
       }
     }
 
+    // The rhythm paces both planes, so the text says so: a long rhythm read
+    // as GitHub-only used to leave the local sweep running every minute.
     Text {
+      readonly property string span: view.owner.intervalMin === 1
+                                     ? "minute" : (view.owner.intervalMin + " minutes")
       textFormat: Text.PlainText
       width: parent.width
       wrapMode: Text.WordWrap
       text: view.owner.monitoring
-            ? ("Checking every " + view.owner.intervalMin + " minutes. Pull requests, reviews and "
-               + "issues are checked five times less often, and an unchanged inbox costs nothing "
-               + "against the rate limit.")
+            ? ("GitHub is checked every " + span + ". Pull requests, reviews and issues are "
+               + "checked five times less often, and an unchanged inbox costs nothing against "
+               + "the rate limit. Local checkouts are re-read across the same " + span
+               + ", one at a time; a commit or a branch switch shows at once.")
             : ("Asleep. No request leaves this machine, no repository is inspected, and no git "
                + "process runs. The last snapshot below is what was known when it stopped.")
       color: view.owner.monitoring ? view.faint : Commons.Color.urgent

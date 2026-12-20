@@ -129,6 +129,8 @@ and the helper refuses to connect anywhere else.
 ## The off switch
 
 Settings carries the polling rhythm as chips: **1m, 5m, 15m, 60m and Off**.
+One rhythm paces both planes: GitHub is polled at it, and one local sweep over
+your trusted checkouts is spread across it.
 
 Off is a real kill switch, enforced in the daemon rather than the panel. While
 it is off no request leaves the machine, no repository is inspected, no git
@@ -235,8 +237,12 @@ watch must carry an expiry, because nothing stays armed for ever.
 
 Configurable roots, `~/go/src` and `~/Projects` among the defaults. fsnotify
 reacts to git operations the instant they happen, so there is no scan budget and
-no repository cap. A timer sweeps for working tree edits, which never touch
-`.git`.
+no repository cap. A sweep catches working tree edits, which never touch
+`.git`. It reads one trusted checkout at a time, spaced so a whole pass takes
+the polling rhythm, and runs only `git status` unless something under `.git`
+moved, with a full read at least every ten minutes as a backstop. Git runs at
+a lowered priority (nice 10), so a game or a build in the foreground comes
+first.
 
 ### Trusted checkouts
 
