@@ -825,8 +825,24 @@ func TestRunSurvivesRecoverableFailures(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond)
 			}
-			if v := p.Snapshot().Accounts[0]; v.InboxError == "" || v.WorkError == "" {
-				t.Errorf("errors = inbox %q work %q, want the failure reported on both planes", v.InboxError, v.WorkError)
+			// The fake counts a call before the poller has recorded what it
+			// answered, so the snapshot is waited on rather than read once: read
+			// straight after the count, it could still hold one plane's error and
+			// not the other's yet (#35).
+			deadline = time.Now().Add(5 * time.Second)
+			for {
+				snap := p.Snapshot()
+				if len(snap.Accounts) > 0 && snap.Accounts[0].InboxError != "" && snap.Accounts[0].WorkError != "" {
+					break
+				}
+				if time.Now().After(deadline) {
+					var v AccountView
+					if len(snap.Accounts) > 0 {
+						v = snap.Accounts[0]
+					}
+					t.Fatalf("errors = inbox %q work %q, want the failure reported on both planes", v.InboxError, v.WorkError)
+				}
+				time.Sleep(time.Millisecond)
 			}
 
 			// GitHub recovers. Wake the loops out of their backoff until each has

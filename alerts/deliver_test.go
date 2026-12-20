@@ -230,7 +230,7 @@ func TestGonePaneIsNotRetried(t *testing.T) {
 // TestBusyAgentKeepsTheFullBudget is the other half: agent_blocked means busy
 // now and free in a moment, so the loop keeps asking until the budget ends.
 func TestBusyAgentKeepsTheFullBudget(t *testing.T) {
-	defer swapRetryBudget(60*time.Millisecond, 10*time.Millisecond)()
+	defer swapRetryBudget(time.Second, 10*time.Millisecond)()
 	calls := fakeHerdr(t, `{"error":{"code":"agent_blocked","message":"agent w1:p1 is waiting at a dialog"},"id":"cli:agent:prompt"}`, 1)
 
 	notified := 0
@@ -247,8 +247,12 @@ func TestBusyAgentKeepsTheFullBudget(t *testing.T) {
 	if elapsed < blockedRetry {
 		t.Fatalf("a busy agent was given up on after %v, want the full %v", elapsed, blockedRetry)
 	}
-	if n := calls(); n < 3 {
-		t.Fatalf("herdr was asked %d times about a busy agent, want it asked again and again", n)
+	// Asked again, and still asking when the budget ran out, is the
+	// behaviour. How many asks fit in the budget is the machine's business:
+	// each one starts a shell, and under the full race suite three did not
+	// always fit (#35).
+	if n := calls(); n < 2 {
+		t.Fatalf("herdr was asked %d times about a busy agent, want it asked again", n)
 	}
 }
 
@@ -256,14 +260,18 @@ func TestBusyAgentKeepsTheFullBudget(t *testing.T) {
 // loop does not know, is still retried: waiting is the only thing that can
 // help there.
 func TestUnstructuredFailureKeepsTheBudget(t *testing.T) {
-	defer swapRetryBudget(60*time.Millisecond, 10*time.Millisecond)()
+	defer swapRetryBudget(time.Second, 10*time.Millisecond)()
 	calls := fakeHerdr(t, "connection refused", 1)
 	deliver := NewDeliverer(context.Background(), func(urgency, title, body string) error { return nil })
+	start := time.Now()
 	if _, err := deliver(Trigger{ID: "t1", DeliverTo: "w1:p1"}, Fire{Summary: "s"}); err != nil {
 		t.Fatal(err)
 	}
-	if n := calls(); n < 3 {
-		t.Fatalf("herdr was asked %d times after an unstructured failure, want the budget spent", n)
+	if elapsed := time.Since(start); elapsed < blockedRetry {
+		t.Fatalf("an unstructured failure was given up on after %v, want the full %v", elapsed, blockedRetry)
+	}
+	if n := calls(); n < 2 {
+		t.Fatalf("herdr was asked %d times after an unstructured failure, want it asked again", n)
 	}
 }
 
