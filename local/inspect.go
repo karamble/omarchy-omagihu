@@ -1,6 +1,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -386,15 +387,22 @@ func resolveGitDir(repoPath string) (string, error) {
 }
 
 // gitRuns counts git invocations by subcommand, so a test can measure what a
-// scan costs rather than assume it.
+// scan costs rather than assume it. inFlight and peak say how many ran at
+// once, which is what a game in the foreground actually feels.
 var gitRuns struct {
 	sync.Mutex
-	n map[string]int
+	n        map[string]int
+	inFlight int
+	peak     int
 }
 
 // gitPath is git itself, named absolutely so a directory early on PATH cannot
 // stand in for it.
 const gitPath = "/usr/bin/git"
+
+// gitNice is how far below normal priority git runs. Everything the watcher
+// asks git can wait a moment; a game or a build in the foreground cannot.
+const gitNice = 10
 
 // runGit executes git in dir with its own deadline. Every git process this
 // package starts goes through here, and here a checkout that is not on the
@@ -408,7 +416,14 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 		gitRuns.n = make(map[string]int)
 	}
 	gitRuns.n[args[0]]++
+	gitRuns.inFlight++
+	gitRuns.peak = max(gitRuns.peak, gitRuns.inFlight)
 	gitRuns.Unlock()
+	defer func() {
+		gitRuns.Lock()
+		gitRuns.inFlight--
+		gitRuns.Unlock()
+	}()
 
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
@@ -422,15 +437,34 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 		"GIT_PAGER=cat",
 	)
 
-	out, err := cmd.Output()
-	if err != nil {
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := startBackground(cmd); err != nil {
+		return "", fmt.Errorf("git %s in %s: %w", args[0], dir, err)
+	}
+	if err := cmd.Wait(); err != nil {
 		var exit *exec.ExitError
-		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
-			return "", fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(string(exit.Stderr)))
+		if msg := strings.TrimSpace(stderr.String()); errors.As(err, &exit) && msg != "" {
+			return "", fmt.Errorf("git %s: %s", args[0], msg)
 		}
 		return "", fmt.Errorf("git %s in %s: %w", args[0], dir, err)
 	}
-	return string(out), nil
+	return stdout.String(), nil
+}
+
+// startBackground starts cmd and lowers its priority to gitNice, so its CPU
+// goes to whatever else wants it first. Go cannot set a child's nice value
+// before exec, so it is set just after: git has barely begun by then, and
+// threads it starts later inherit it. The error is ignored on purpose. The
+// usual one is ESRCH, a git that already finished, and no failure here
+// changes what git answers.
+func startBackground(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	_ = syscall.Setpriority(syscall.PRIO_PROCESS, cmd.Process.Pid, gitNice)
+	return nil
 }
 
 // mustRun is runGit for facts that are nice to have: a failure yields an empty
