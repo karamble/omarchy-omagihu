@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	// DefaultRefresh re-inspects every repository on a timer. fsnotify covers
-	// git operations, but a plain editor save never touches .git, so working
-	// tree dirt still needs a sweep.
+	// DefaultRefresh is how long one sweep takes to visit every trusted
+	// checkout until the polling rhythm says otherwise. fsnotify covers git
+	// operations, but a plain editor save never touches .git, so working tree
+	// dirt still needs a sweep.
 	DefaultRefresh = time.Minute
 	// DefaultRediscover looks for repositories that appeared or vanished.
 	DefaultRediscover = 10 * time.Minute
@@ -30,18 +31,43 @@ const (
 	inspectLimit  = 8
 	minRefresh    = 5 * time.Second
 	minRediscover = time.Minute
+
+	// minSweepStep is the closest together two sweep visits come. A tree with
+	// more trusted checkouts than a pass has steps simply takes longer to go
+	// round, rather than visiting faster.
+	minSweepStep = 250 * time.Millisecond
+	// fullEvery bounds how long the sweep carries .git facts over on status
+	// alone. fsnotify should have reported any change to them; this is the
+	// backstop for an event it dropped, and for a push, which moves only
+	// refs/remotes, a directory nothing watches.
+	fullEvery = 10 * time.Minute
 )
 
 // Watcher keeps the local view current. fsnotify reacts to git operations
-// immediately; a timer catches working tree edits, which never touch .git.
+// immediately. Working tree edits never touch .git, so a sweep catches those:
+// it visits one trusted checkout at a time, spaced so a whole pass takes the
+// polling rhythm, rather than reading every checkout at once.
 type Watcher struct {
 	// cfg is swapped rather than mutated, so the roots can change while the
 	// watcher runs: every pass re-reads it, and a reconfigure takes effect on
 	// the next one with nothing to restart.
 	cfg        atomic.Pointer[Config]
 	logger     *slog.Logger
-	refresh    time.Duration
 	rediscover time.Duration
+
+	// pass is how long one sweep takes to visit every trusted checkout, as a
+	// time.Duration. It follows the polling rhythm unless pinned, which a
+	// -refresh given at start does.
+	pass   atomic.Int64
+	pinned bool
+	// rhythm carries a single nudge, so a new pass length applies now rather
+	// than after the step the sweep is already waiting out.
+	rhythm chan struct{}
+	// fullAt is when each checkout was last inspected in full, so the sweep
+	// knows when its carried-over facts are due a fresh read; under mu.
+	fullAt map[string]time.Time
+	// now is the clock, swapped by tests rather than waited on.
+	now func() time.Time
 
 	mu    sync.Mutex
 	repos map[string]Repo
@@ -152,21 +178,67 @@ func (w *Watcher) Refresh() {
 // there is no conditional GitHub cache to bypass.
 func (w *Watcher) ForceRefresh() { w.Refresh() }
 
-// NewWatcher builds a watcher. Nothing runs until Run is called.
+// NewWatcher builds a watcher. Nothing runs until Run is called. refresh is
+// how long one sweep takes; zero means it follows the polling rhythm through
+// SetIntervalMinutes, starting from DefaultRefresh, and anything else pins it.
 func NewWatcher(cfg Config, logger *slog.Logger, refresh, rediscover time.Duration) *Watcher {
 	w := &Watcher{
 		logger:     logger,
-		refresh:    max(refresh, minRefresh),
 		rediscover: max(rediscover, minRediscover),
+		pinned:     refresh > 0,
+		rhythm:     make(chan struct{}, 1),
+		fullAt:     make(map[string]time.Time),
+		now:        time.Now,
 		repos:      make(map[string]Repo),
 		prunable:   make(map[string]Repo),
 		watched:    make(map[string]gitDirs),
 		resumed:    make(chan struct{}, 1),
 		fetchNow:   make(chan struct{}, 1),
 	}
+	if refresh <= 0 {
+		refresh = DefaultRefresh
+	}
+	w.pass.Store(int64(max(refresh, minRefresh)))
 	w.cfg.Store(&cfg)
 	w.publish()
 	return w
+}
+
+// SetIntervalMinutes makes one sweep across the trusted checkouts take the
+// polling rhythm, so choosing 5m, 15m or 60m in Settings slows the local reads
+// down along with GitHub's. Git operations still show at once whatever it is,
+// because fsnotify reports them; only working tree edits wait for the sweep.
+// Off is not a rhythm: it pauses the watcher through SetPaused. A pass pinned
+// at start is left alone.
+func (w *Watcher) SetIntervalMinutes(minutes int) {
+	if w.pinned || minutes <= 0 {
+		return
+	}
+	pass := max(time.Duration(minutes)*time.Minute, minRefresh)
+	if prev := w.pass.Swap(int64(pass)); prev != int64(pass) {
+		w.logger.Info("local sweep paced", "pass", pass)
+		select {
+		case w.rhythm <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// sweepStep is how far apart the sweep's visits come: the pass shared out
+// over the trusted checkouts, since an untrusted one costs no git and is
+// skipped. With nothing trusted it idles at the pass length.
+func (w *Watcher) sweepStep(paths []string) time.Duration {
+	pass := time.Duration(w.pass.Load())
+	n := 0
+	for _, p := range paths {
+		if Trusted(p) {
+			n++
+		}
+	}
+	if n == 0 {
+		return pass
+	}
+	return max(pass/time.Duration(n), minSweepStep)
 }
 
 // Snapshot returns the current view. It never blocks and never returns nil.
@@ -196,11 +268,12 @@ func (w *Watcher) Run(ctx context.Context) error {
 		}
 	}
 
-	paths := w.rescan(ctx, fsw, nil)
+	paths := w.rescan(ctx, fsw, nil, true)
 	w.logger.Info("watching repositories", "count", len(paths), "roots", w.config().Roots)
 
-	refresh := time.NewTicker(w.refresh)
-	defer refresh.Stop()
+	sweep := time.NewTicker(w.sweepStep(paths))
+	defer sweep.Stop()
+	cursor := 0
 	rediscover := time.NewTicker(w.rediscover)
 	defer rediscover.Stop()
 
@@ -243,6 +316,8 @@ func (w *Watcher) Run(ctx context.Context) error {
 				trustChanged = false
 				clear(pending)
 				w.inspectAll(ctx, paths)
+				// The trusted set is what the sweep shares its pass over.
+				sweep.Reset(w.sweepStep(paths))
 				continue
 			}
 			changed := make([]string, 0, len(pending))
@@ -252,26 +327,33 @@ func (w *Watcher) Run(ctx context.Context) error {
 			clear(pending)
 			w.inspectAll(ctx, changed)
 
-		case <-refresh.C:
-			w.inspectAll(ctx, paths)
+		case <-sweep.C:
+			cursor = w.sweepVisit(ctx, paths, cursor, true)
+
+		case <-w.rhythm:
+			sweep.Reset(w.sweepStep(paths))
 
 		case <-w.resumed:
-			// Waking should show current state immediately, not in a minute.
-			paths = w.rescan(ctx, fsw, paths)
+			// Waking should show current state immediately, not a pass later.
+			paths = w.rescan(ctx, fsw, paths, true)
+			sweep.Reset(w.sweepStep(paths))
 
 		case <-rediscover.C:
-			paths = w.rescan(ctx, fsw, paths)
+			paths = w.rescan(ctx, fsw, paths, false)
+			sweep.Reset(w.sweepStep(paths))
 		}
 	}
 }
 
-// pollOnly is the degraded loop used when fsnotify is unavailable.
+// pollOnly is the degraded loop used when fsnotify is unavailable. With no
+// events to say what moved under .git, every sweep visit is a full inspection.
 func (w *Watcher) pollOnly(ctx context.Context) error {
 	paths := Discover(ctx, w.config())
 	w.inspectAll(ctx, paths)
 
-	refresh := time.NewTicker(w.refresh)
-	defer refresh.Stop()
+	sweep := time.NewTicker(w.sweepStep(paths))
+	defer sweep.Stop()
+	cursor := 0
 	rediscover := time.NewTicker(w.rediscover)
 	defer rediscover.Stop()
 
@@ -279,20 +361,34 @@ func (w *Watcher) pollOnly(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-refresh.C:
-			w.inspectAll(ctx, paths)
+		case <-sweep.C:
+			cursor = w.sweepVisit(ctx, paths, cursor, false)
+		case <-w.rhythm:
+			sweep.Reset(w.sweepStep(paths))
 		case <-w.resumed:
-			w.inspectAll(ctx, paths)
-		case <-rediscover.C:
 			paths = Discover(ctx, w.config())
 			w.inspectAll(ctx, paths)
+			sweep.Reset(w.sweepStep(paths))
+		case <-rediscover.C:
+			old := paths
+			paths = Discover(ctx, w.config())
+			for _, p := range old {
+				if !slices.Contains(paths, p) {
+					w.forget(p)
+				}
+			}
+			w.inspectAll(ctx, added(old, paths))
+			sweep.Reset(w.sweepStep(paths))
 		}
 	}
 }
 
-// rescan re-runs discovery, moves the fsnotify watches to match, and inspects
-// everything found.
-func (w *Watcher) rescan(ctx context.Context, fsw *fsnotify.Watcher, old []string) []string {
+// rescan re-runs discovery and moves the fsnotify watches to match. With all
+// set it inspects everything found, which is what start, waking and a refresh
+// ask for. Otherwise it inspects only the checkouts that are new, and leaves
+// the rest to the sweep: reading every checkout at once on a timer is the
+// burst the sweep exists to avoid.
+func (w *Watcher) rescan(ctx context.Context, fsw *fsnotify.Watcher, old []string, all bool) []string {
 	paths := Discover(ctx, w.config())
 
 	for _, p := range old {
@@ -306,8 +402,67 @@ func (w *Watcher) rescan(ctx context.Context, fsw *fsnotify.Watcher, old []strin
 			w.watch(fsw, p)
 		}
 	}
-	w.inspectAll(ctx, paths)
+	if all {
+		w.inspectAll(ctx, paths)
+	} else {
+		w.inspectAll(ctx, added(old, paths))
+	}
 	return paths
+}
+
+// added lists the paths in next that were not in old.
+func added(old, next []string) []string {
+	var out []string
+	for _, p := range next {
+		if !slices.Contains(old, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// sweepVisit makes the sweep's next stop: the first trusted checkout from
+// cursor on, wrapping round, and returns where the next stop starts looking.
+// Untrusted checkouts are passed over without waiting a step, since they cost
+// nothing to keep. The trust list is read once per pass, as the cursor comes
+// round, rather than on every stop; a change to it is seen at once anyway,
+// through its own fsnotify watch.
+func (w *Watcher) sweepVisit(ctx context.Context, paths []string, cursor int, statusOnly bool) int {
+	if w.paused.Load() || len(paths) == 0 {
+		return cursor
+	}
+	for range len(paths) {
+		if cursor >= len(paths) {
+			cursor = 0
+		}
+		if cursor == 0 {
+			w.reloadTrust()
+		}
+		path := paths[cursor]
+		cursor++
+		if Trusted(path) {
+			w.visit(ctx, path, statusOnly)
+			return cursor
+		}
+	}
+	return cursor
+}
+
+// visit reads one checkout for the sweep: status alone while its .git facts
+// are recent and status shows nothing moved, a full inspection otherwise.
+func (w *Watcher) visit(ctx context.Context, path string, statusOnly bool) {
+	w.mu.Lock()
+	prev, known := w.repos[path]
+	recent := w.now().Sub(w.fullAt[path]) < fullEvery
+	w.mu.Unlock()
+
+	if statusOnly && known && recent {
+		if r, needFull := RefreshStatus(ctx, path, prev); !needFull {
+			w.apply([]Repo{r}, nil, false)
+			return
+		}
+	}
+	w.inspect(ctx, []string{path})
 }
 
 // gitDirs is where one checkout's git state lives: its own git directory,
@@ -323,8 +478,8 @@ type gitDirs struct {
 // sits under the main checkout's, and its branch moves in the common
 // directory, so both are watched and both are remembered for reposFor. The
 // working tree itself is deliberately not watched: it would mean recursive
-// watches over every source file for little gain, since the refresh timer
-// already catches edits.
+// watches over every source file for little gain, since the sweep already
+// catches edits.
 func (w *Watcher) watch(fsw *fsnotify.Watcher, repoPath string) {
 	dir, err := resolveGitDir(repoPath)
 	if err != nil {
@@ -477,13 +632,23 @@ func under(path, dir string) bool {
 	return dir != "" && strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
-// inspectAll re-reads the given repositories with bounded concurrency, then
-// republishes the snapshot once.
+// inspectAll reads the trust list again, then re-reads the given checkouts in
+// full. It is what start, waking, a refresh, a trust change and fsnotify
+// events use; the sweep reads the list once per pass and calls inspect.
 func (w *Watcher) inspectAll(ctx context.Context, paths []string) {
 	if w.paused.Load() {
 		return
 	}
 	w.reloadTrust()
+	w.inspect(ctx, paths)
+}
+
+// inspect re-reads the given checkouts in full with bounded concurrency, then
+// republishes the snapshot once.
+func (w *Watcher) inspect(ctx context.Context, paths []string) {
+	if w.paused.Load() {
+		return
+	}
 	if len(paths) == 0 {
 		w.publish()
 		return
@@ -499,32 +664,53 @@ func (w *Watcher) inspectAll(ctx context.Context, paths []string) {
 		})
 	}
 	_ = g.Wait()
-	listed := w.groupWorktrees(ctx, results)
+	w.apply(results, w.groupWorktrees(ctx, results), true)
+}
 
-	// A repository none of whose inspected checkouts is trusted any more
-	// keeps no registrations git reported while it was: they came from git.
-	untrustedGroups := make(map[string]bool)
+// apply records inspected checkouts and republishes. full says they were read
+// in full, which restarts their clock for the sweep's backstop; a status-only
+// visit leaves it running. listed is groupWorktrees' answer, nil when git was
+// not asked.
+func (w *Watcher) apply(results []Repo, listed map[string][]Repo, full bool) {
+	now := w.now()
+	w.mu.Lock()
+	groups := make(map[string]struct{})
 	for _, r := range results {
-		if r.Group == "" {
+		if r.Path == "" {
 			continue
 		}
-		if _, seen := untrustedGroups[r.Group]; !seen {
-			untrustedGroups[r.Group] = true
+		w.repos[r.Path] = r
+		switch {
+		case !r.Trusted:
+			delete(w.fullAt, r.Path)
+		case full:
+			w.fullAt[r.Path] = now
 		}
-		if r.Trusted {
-			untrustedGroups[r.Group] = false
+		if r.Group != "" {
+			groups[r.Group] = struct{}{}
 		}
 	}
 
-	w.mu.Lock()
-	for _, r := range results {
-		if r.Path != "" {
-			w.repos[r.Path] = r
+	// A repository none of whose checkouts is trusted any more keeps no
+	// registrations git reported while it was: they came from git. Asked of
+	// every checkout known, not only of this batch, since the sweep and the
+	// event path both hand in one checkout at a time, and one untrusted
+	// worktree is not its whole repository.
+	for group := range groups {
+		trustedLeft := false
+		for _, r := range w.repos {
+			if r.Group == group && r.Trusted {
+				trustedLeft = true
+				break
+			}
 		}
-	}
-	for path, r := range w.prunable {
-		if untrustedGroups[r.Group] {
-			delete(w.prunable, path)
+		if trustedLeft {
+			continue
+		}
+		for path, r := range w.prunable {
+			if r.Group == group {
+				delete(w.prunable, path)
+			}
 		}
 	}
 	for group, entries := range listed {
@@ -592,6 +778,7 @@ func (w *Watcher) forget(path string) {
 	defer w.mu.Unlock()
 	group := w.repos[path].Group
 	delete(w.repos, path)
+	delete(w.fullAt, path)
 	for _, r := range w.repos {
 		if r.Group == group {
 			return

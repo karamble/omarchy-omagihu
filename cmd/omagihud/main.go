@@ -48,7 +48,7 @@ func run(ctx context.Context) error {
 		roots      = flag.String("roots", "", "comma separated workspace roots to watch; empty reads them from the store")
 		maxDepth   = flag.Int("max-depth", local.DefaultMaxDepth, "how many levels below each root to search")
 		excludes   = flag.String("excludes", strings.Join(local.DefaultExcludes, ","), "comma separated directory names never descended into")
-		refresh    = flag.Duration("refresh", local.DefaultRefresh, "working tree re-inspection cadence")
+		refresh    = flag.Duration("refresh", 0, "pin one local sweep over the trusted checkouts to this long; 0 follows the polling rhythm")
 		showVer    = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Parse()

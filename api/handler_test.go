@@ -37,9 +37,13 @@ func (p *wakingPoller) ForceRefresh() { p.woken++ }
 type wakingWatcher struct {
 	fixedWatcher
 	woken int
+	// rhythm is the last pass length handed to the local sweep, in minutes.
+	rhythm int
 }
 
 func (w *wakingWatcher) ForceRefresh() { w.woken++ }
+
+func (w *wakingWatcher) SetIntervalMinutes(minutes int) { w.rhythm = minutes }
 
 // wired is one server behind its routed handler with everything a route can
 // reach: a store on a throwaway path, an alert engine holding one armed
@@ -571,6 +575,25 @@ func TestMonitoringRouteSwitchesPollingAndRhythm(t *testing.T) {
 	w.doc(t, http.MethodPost, "/api/monitoring", `{}`, http.StatusBadRequest)
 	if got := w.doc(t, http.MethodGet, "/api/health", "", http.StatusOK)["intervalMin"]; got != float64(7) {
 		t.Errorf("a refused interval changed the rhythm to %v, want the 7 that stood", got)
+	}
+	// One rhythm paces both planes: the local sweep heard it too, and the
+	// refused ones never reached it.
+	if w.watcher.rhythm != 7 {
+		t.Errorf("the local sweep was paced at %d minutes, want the 7 Settings chose", w.watcher.rhythm)
+	}
+}
+
+// TestApplyStoredPacesTheLocalSweep pins the restart path: the rhythm the
+// store remembers reaches the watcher as well as the poller, so a daemon
+// started at 60m does not sweep once a minute until somebody touches Settings.
+func TestApplyStoredPacesTheLocalSweep(t *testing.T) {
+	store := &accounts.Store{}
+	store.SetInterval(15)
+	watcher := &wakingWatcher{fixedWatcher: fixedWatcher{&local.Snapshot{}}}
+	s := NewServer(store, fixedPoller{&poll.Snapshot{}}, watcher, slog.New(slog.DiscardHandler), "test")
+	s.ApplyStored()
+	if watcher.rhythm != 15 {
+		t.Errorf("after ApplyStored the local sweep is paced at %d minutes, want the stored 15", watcher.rhythm)
 	}
 }
 

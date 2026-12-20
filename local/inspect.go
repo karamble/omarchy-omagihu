@@ -84,6 +84,64 @@ func Inspect(ctx context.Context, path string) Repo {
 	return repo
 }
 
+// RefreshStatus is the sweep's cheap visit: one git status instead of the
+// seven or more git runs Inspect makes. Status reports the branch, its
+// upstream, ahead and behind, and the working tree, which is the part fsnotify
+// cannot see, since an editor save never touches .git. Everything else comes
+// from .git, where fsnotify does see changes, so it is carried over from prev.
+// The operation in progress is read again too: it costs a few stats and no git.
+//
+// needFull reports that carrying over is not safe, and the caller should run
+// Inspect instead: prev was never a full inspection of this trusted checkout,
+// or status shows HEAD, the branch, its upstream or the distance to it moved,
+// which is when the unpushed and base counts can have changed with them. A
+// status that fails is left to Inspect as well, so the error is recorded the
+// way it always is.
+func RefreshStatus(ctx context.Context, path string, prev Repo) (Repo, bool) {
+	if !Trusted(path) {
+		return untrustedRepo(path), false
+	}
+	if prev.Path != path || !prev.Trusted || prev.Error != "" || prev.Prunable != "" {
+		return Repo{}, true
+	}
+	out, err := runGit(ctx, path, "status", "--porcelain=v2", "-z", "--branch")
+	if err != nil {
+		return Repo{}, true
+	}
+	var st Repo
+	parseStatus(out, &st)
+	if st.Branch != prev.Branch || st.Upstream != prev.Upstream || st.Detached != prev.Detached ||
+		st.Ahead != prev.Ahead || st.Behind != prev.Behind || statusHead(out) != prev.Last.SHA {
+		return Repo{}, true
+	}
+
+	next := prev
+	next.Staged, next.Modified, next.Deleted = st.Staged, st.Modified, st.Deleted
+	next.Untracked, next.Conflicted = st.Untracked, st.Conflicted
+	next.Operation = detectOperation(path)
+	next.ObservedAt = time.Now()
+	return next, false
+}
+
+// statusHead is the commit HEAD names, from the "# branch.oid" header of
+// git status --porcelain=v2 --branch. A branch with no commit yet says
+// "(initial)", which is reported as no commit, the way Inspect's empty
+// last-commit read reports it.
+func statusHead(out string) string {
+	for f := range strings.SplitSeq(out, "\x00") {
+		if oid, ok := strings.CutPrefix(f, "# branch.oid "); ok {
+			if oid == "(initial)" {
+				return ""
+			}
+			return oid
+		}
+		if !strings.HasPrefix(f, "# ") {
+			break
+		}
+	}
+	return ""
+}
+
 // parseStatus reads git status --porcelain=v2 -z --branch.
 //
 // Header lines carry the branch, its upstream and the ahead/behind pair. Entry

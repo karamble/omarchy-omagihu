@@ -53,7 +53,8 @@ type Fetcher interface {
 	SetFetch(enabled bool, every time.Duration)
 }
 
-// Rhythmic is the poller's settable cadence, as the API consumes it.
+// Rhythmic is a settable cadence, as the API consumes it: the poller's, and
+// the watcher's local sweep, which follows the same rhythm.
 type Rhythmic interface {
 	SetIntervalMinutes(int)
 }
@@ -118,11 +119,20 @@ func (s *Server) setMonitoring(enabled bool) error {
 
 // setInterval changes the polling rhythm and persists it.
 func (s *Server) setInterval(minutes int) error {
+	s.applyInterval(minutes)
+	s.store.SetInterval(minutes)
+	return s.store.Save()
+}
+
+// applyInterval hands one rhythm to both planes: the poller polls GitHub at
+// it, and the watcher spreads one local sweep across it.
+func (s *Server) applyInterval(minutes int) {
 	if r, ok := s.poller.(Rhythmic); ok {
 		r.SetIntervalMinutes(minutes)
 	}
-	s.store.SetInterval(minutes)
-	return s.store.Save()
+	if r, ok := s.watcher.(Rhythmic); ok {
+		r.SetIntervalMinutes(minutes)
+	}
 }
 
 // ApplyStored puts the daemon into the state the store remembers: the master
@@ -131,9 +141,7 @@ func (s *Server) ApplyStored() {
 	for _, p := range s.pausable {
 		p.SetPaused(!s.store.MonitoringEnabled())
 	}
-	if r, ok := s.poller.(Rhythmic); ok {
-		r.SetIntervalMinutes(s.store.Interval())
-	}
+	s.applyInterval(s.store.Interval())
 	s.applyFetch()
 }
 
